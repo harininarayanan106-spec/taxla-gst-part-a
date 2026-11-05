@@ -1,21 +1,36 @@
 import { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Check, ArrowLeft, ArrowRight, Save, AlertTriangle, Sparkles } from 'lucide-react';
+import { Check, ArrowLeft, ArrowRight, Save, Sparkles, FileText } from 'lucide-react';
 import { Button, Card, Field, ProgressBar, Badge } from '../../../components/ui';
+import { EmptyState } from '../../../components/feedback/EmptyState';
 import { udyamSteps, getApplication, getCustomer } from '../../../data/mockData';
 
 export function RequirementsWizard() {
   const { applicationId } = useParams();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
-  const app = getApplication(applicationId || 'a3');
+  const app = getApplication(applicationId);
+
+  if (!app) {
+    return (
+      <div>
+        <div style={{ marginBottom: 16 }}>
+          <Link to="/applications" style={{ fontSize: 13, color: 'var(--orange-deep)' }}>
+            ← Back to Applications
+          </Link>
+        </div>
+        <EmptyState
+          icon={<FileText size={48} />}
+          title="Application Not Found"
+          description="The requested statutory application could not be found."
+          action={<Button variant="primary" onClick={() => navigate('/applications')}>Back to Applications</Button>}
+        />
+      </div>
+    );
+  }
+
   const customer = getCustomer(app.customerId);
-
-  const completed = ['business', 'person', 'contact', 'address'];
   const isReview = step === udyamSteps.length - 1;
-
-  // Popover state for document evidence snippet
-  const [previewSnippet, setPreviewSnippet] = useState<{ label: string; docName: string; val: string } | null>(null);
 
   return (
     <div>
@@ -28,289 +43,144 @@ export function RequirementsWizard() {
         </Link>
       </div>
 
-      {/* Top Banner when document extraction populates fields */}
-      <div
-        style={{
-          padding: '12px 16px',
-          background: 'var(--orange-tint)',
-          border: '1px solid var(--orange-border)',
-          borderRadius: 'var(--radius-md)',
-          marginBottom: 18,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Sparkles size={18} style={{ color: 'var(--orange-deep)' }} />
-          <div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--orange-deep)' }}>
-              Information extracted from 4 WhatsApp documents.
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-              Fields are pre-filled with candidate values. Review the source tags before confirming.
-            </div>
-          </div>
-        </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => navigate(`/applications/${app.id}/auto-fill-review`)}
+      {app.extractedFieldsCount !== undefined && app.extractedFieldsCount > 0 && (
+        <div
+          style={{
+            padding: '12px 16px',
+            background: 'var(--orange-tint)',
+            border: '1px solid var(--orange-border)',
+            borderRadius: 'var(--radius-md)',
+            marginBottom: 18,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
         >
-          Open Auto-Fill Review Table
-        </Button>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr 280px', gap: 24 }}>
-        {/* Left stepper */}
-        <Card pad={false}>
-          <div style={{ padding: '16px 16px 8px', borderBottom: '1px solid var(--border)' }}>
-            <h3 style={{ fontSize: 13 }}>Udyam Wizard</h3>
-            <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{app.ref}</p>
-          </div>
-          {udyamSteps.map((s, i) => {
-            const isDone = completed.includes(s.id);
-            const isActive = i === step;
-            return (
-              <button
-                key={s.id}
-                onClick={() => setStep(i)}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 10,
-                  padding: '10px 16px',
-                  border: 'none',
-                  background: isActive ? 'var(--orange-tint)' : 'transparent',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  borderLeft: isActive ? '3px solid var(--orange)' : '3px solid transparent',
-                }}
-              >
-                <div
-                  style={{
-                    width: 20,
-                    height: 20,
-                    borderRadius: '50%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 10,
-                    fontWeight: 600,
-                    background: isDone ? 'var(--success)' : isActive ? 'var(--orange)' : 'var(--surface-3)',
-                    color: isDone || isActive ? 'var(--white)' : 'var(--text-muted)',
-                    flexShrink: 0,
-                    marginTop: 1,
-                  }}
-                >
-                  {isDone ? <Check size={12} /> : i + 1}
-                </div>
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: isActive ? 600 : 400, color: isActive ? 'var(--orange-deep)' : 'var(--text-primary)' }}>
-                    {s.label}
-                  </div>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>{s.description}</div>
-                </div>
-              </button>
-            );
-          })}
-        </Card>
-
-        {/* Main form */}
-        <div>
-          <Card>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
-              <div>
-                <h2 style={{ fontSize: 18, marginBottom: 4 }}>{udyamSteps[step].label}</h2>
-                <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{udyamSteps[step].description}</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Sparkles size={18} style={{ color: 'var(--orange-deep)' }} />
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--orange-deep)' }}>
+                Information extracted from customer documents.
               </div>
-              <Badge variant="orange" size="sm">
-                Document-First Application
-              </Badge>
-            </div>
-
-            {step === 0 && <BusinessForm onOpenSnippet={setPreviewSnippet} />}
-            {step === 1 && <PersonForm onOpenSnippet={setPreviewSnippet} />}
-            {step === 2 && <ContactForm />}
-            {step === 3 && <AddressForm onOpenSnippet={setPreviewSnippet} />}
-            {step === 4 && <BankForm onOpenSnippet={setPreviewSnippet} navigate={navigate} appId={app.id} />}
-            {step === 5 && <ActivityForm />}
-            {step === 6 && <EnterpriseForm />}
-            {step === 7 && <DeclarationsForm />}
-            {isReview && <ReviewStep customer={customer} />}
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
-              <Button
-                variant="secondary"
-                onClick={() => (step > 0 ? setStep(step - 1) : navigate(`/applications/${app.id}`))}
-                icon={<ArrowLeft size={16} />}
-              >
-                Back
-              </Button>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <Button variant="ghost" icon={<Save size={16} />}>
-                  Save Draft
-                </Button>
-                {step < udyamSteps.length - 1 ? (
-                  <Button variant="primary" onClick={() => setStep(step + 1)}>
-                    Save & Continue <ArrowRight size={16} />
-                  </Button>
-                ) : (
-                  <Button variant="primary">Submit for Review</Button>
-                )}
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                {app.extractedFieldsCount} fields pre-populated into this statutory requirement form.
               </div>
-            </div>
-          </Card>
-        </div>
-
-        {/* Right summary */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <Card>
-            <h3 style={{ fontSize: 13, marginBottom: 12 }}>Form Source Breakdown</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Extracted from Docs:</span>
-                <strong>14 fields (82%)</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Customer WhatsApp:</span>
-                <strong>2 fields (12%)</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Discrepancies:</span>
-                <strong style={{ color: 'var(--error)' }}>1 field (Bank)</strong>
-              </div>
-            </div>
-          </Card>
-
-          <Card>
-            <h3 style={{ fontSize: 13, marginBottom: 12 }}>Step Completion</h3>
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Verified Fields</span>
-                <span className="tabular">85%</span>
-              </div>
-              <ProgressBar value={85} />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {udyamSteps.map((s, i) => (
-                <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
-                  {completed.includes(s.id) ? (
-                    <Check size={14} style={{ color: 'var(--success)' }} />
-                  ) : i === step ? (
-                    <div style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid var(--orange)', flexShrink: 0 }} />
-                  ) : (
-                    <div style={{ width: 14, height: 14, borderRadius: '50%', border: '1px solid var(--border-strong)', flexShrink: 0 }} />
-                  )}
-                  <span style={{ color: completed.includes(s.id) ? 'var(--text-primary)' : 'var(--text-muted)' }}>{s.label}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-      </div>
-
-      {/* Snippet Popover Modal if clicked */}
-      {previewSnippet && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.3)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setPreviewSnippet(null)}>
-          <div style={{ background: 'var(--white)', borderRadius: 'var(--radius-lg)', width: 440, padding: 20, boxShadow: 'var(--shadow-lg)' }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h4 style={{ fontSize: 14, fontWeight: 600 }}>Source Evidence: {previewSnippet.label}</h4>
-              <button className="btn btn-ghost btn-sm" onClick={() => setPreviewSnippet(null)}>✕</button>
-            </div>
-            <div style={{ padding: 12, background: 'var(--surface-2)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', fontSize: 12 }}>
-              <div style={{ color: 'var(--text-muted)', marginBottom: 4 }}>Source File: {previewSnippet.docName}</div>
-              <div style={{ fontSize: 14, fontWeight: 700, fontFamily: 'var(--mono)' }}>{previewSnippet.val}</div>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-              <Button variant="secondary" size="sm" onClick={() => setPreviewSnippet(null)}>Close</Button>
-              <Button variant="primary" size="sm" onClick={() => navigate(`/documents/intelligence/qd-2`)}>Open Document Workspace</Button>
             </div>
           </div>
+          <Badge variant="orange" size="sm">Document Intelligence Active</Badge>
         </div>
       )}
+
+      {/* Stepper Navigation */}
+      <div style={{ display: 'flex', gap: 4, marginBottom: 20, overflowX: 'auto', paddingBottom: 4 }}>
+        {udyamSteps.map((s, i) => (
+          <button
+            key={s.id}
+            onClick={() => setStep(i)}
+            style={{
+              padding: '8px 12px',
+              border: `1px solid ${step === i ? 'var(--orange)' : 'var(--border)'}`,
+              borderRadius: 'var(--radius-md)',
+              background: step === i ? 'var(--orange-tint)' : 'var(--white)',
+              color: step === i ? 'var(--orange-deep)' : 'var(--text-secondary)',
+              fontSize: 12,
+              fontWeight: step === i ? 600 : 400,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span style={{ width: 18, height: 18, borderRadius: '50%', background: step === i ? 'var(--orange)' : 'var(--surface-3)', color: step === i ? 'var(--white)' : 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700 }}>
+              {i + 1}
+            </span>
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Step Form Container */}
+      <Card>
+        <div style={{ marginBottom: 20, borderBottom: '1px solid var(--border)', paddingBottom: 12 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>{udyamSteps[step].label}</h2>
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{udyamSteps[step].description}</p>
+        </div>
+
+        {step === 0 && <BusinessForm />}
+        {step === 1 && <PersonForm />}
+        {step === 2 && <ContactForm />}
+        {step === 3 && <AddressForm />}
+        {step === 4 && <BankForm appId={app.id} />}
+        {step === 5 && <ActivityForm />}
+        {step === 6 && <EnterpriseForm />}
+        {step === 7 && <DeclarationsForm />}
+        {step === 8 && <ReviewForm app={app} customer={customer} />}
+
+        {/* Wizard Footer Controls */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 28, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
+          <Button
+            variant="secondary"
+            onClick={() => step > 0 && setStep(step - 1)}
+            disabled={step === 0}
+            icon={<ArrowLeft size={16} />}
+          >
+            Previous
+          </Button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button variant="ghost" icon={<Save size={16} />}>Save Draft</Button>
+            {isReview ? (
+              <Button variant="primary" onClick={() => navigate(`/applications/${app.id}`)}>
+                Confirm & Complete Form
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={() => setStep(step + 1)}>
+                Next Step <ArrowRight size={16} />
+              </Button>
+            )}
+          </div>
+        </div>
+      </Card>
     </div>
   );
 }
 
-function SourceTag({ type, doc, onInspect }: { type: 'extracted' | 'customer' | 'conflict' | 'confirmed'; doc?: string; onInspect?: () => void }) {
-  return (
-    <button
-      onClick={onInspect}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 4,
-        background: type === 'extracted' ? '#F2E8FA' : type === 'conflict' ? 'var(--error-bg)' : 'var(--surface-3)',
-        color: type === 'extracted' ? '#6B46C1' : type === 'conflict' ? 'var(--error)' : 'var(--text-secondary)',
-        border: 'none',
-        borderRadius: 4,
-        padding: '1px 6px',
-        fontSize: 10,
-        fontWeight: 600,
-        cursor: onInspect ? 'pointer' : 'default',
-        marginLeft: 6,
-      }}
-      title="Click to inspect source evidence"
-    >
-      {type === 'extracted' && '📄 Extracted'}
-      {type === 'conflict' && '⚠️ Conflict'}
-      {type === 'customer' && '💬 WhatsApp'}
-      {doc && ` (${doc})`}
-    </button>
-  );
-}
-
-function BusinessForm({ onOpenSnippet }: { onOpenSnippet: (s: any) => void }) {
+function BusinessForm() {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-      <Field
-        label="Enterprise name"
-        required
-        helper="Extracted from PAN_Card_Enterprise.pdf"
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <input className="input" defaultValue="Mehta Tech Solutions LLP" />
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <SourceTag type="extracted" doc="PAN_Card_Enterprise.pdf" onInspect={() => onOpenSnippet({ label: 'Enterprise Name', docName: 'PAN_Card_Enterprise.pdf', val: 'MEHTA TECH SOLUTIONS LLP' })} />
-          </div>
-        </div>
+      <Field label="Enterprise name" required>
+        <input className="input" placeholder="e.g. Acme Industries" />
       </Field>
 
       <Field label="Enterprise type" required>
-        <select className="select" defaultValue="LLP">
+        <select className="select">
           <option value="Proprietorship">Proprietorship</option>
           <option value="Partnership">Partnership</option>
           <option value="LLP">LLP</option>
           <option value="Private Limited">Private Limited</option>
         </select>
-        <SourceTag type="customer" doc="WhatsApp Choice" />
       </Field>
 
       <Field label="Official email" required>
-        <input className="input" type="email" defaultValue="arjun@mehtatech.in" />
-        <SourceTag type="extracted" doc="Electricity_Bill_Factory.pdf" onInspect={() => onOpenSnippet({ label: 'Official Email', docName: 'Electricity_Bill_Factory.pdf', val: 'arjun@mehtatech.in' })} />
+        <input className="input" type="email" placeholder="contact@example.in" />
       </Field>
 
       <Field label="Enterprise PAN" required>
-        <input className="input" style={{ fontFamily: 'var(--mono)' }} defaultValue="AAAFM1234E" />
-        <SourceTag type="extracted" doc="PAN_Card_Enterprise.pdf" onInspect={() => onOpenSnippet({ label: 'Enterprise PAN', docName: 'PAN_Card_Enterprise.pdf', val: 'AAAFM1234E' })} />
+        <input className="input" style={{ fontFamily: 'var(--mono)' }} placeholder="e.g. ABCDE1234F" />
       </Field>
     </div>
   );
 }
 
-function PersonForm({ onOpenSnippet }: { onOpenSnippet: (s: any) => void }) {
+function PersonForm() {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
       <Field label="Authorised Partner / Signatory Name" required>
-        <input className="input" defaultValue="Arjun Ramesh Mehta" />
-        <SourceTag type="extracted" doc="MehtaTech_Aadhaar_Card.pdf" onInspect={() => onOpenSnippet({ label: 'Applicant Name', docName: 'MehtaTech_Aadhaar_Card.pdf', val: 'ARJUN RAMESH MEHTA' })} />
+        <input className="input" placeholder="Full legal name" />
       </Field>
 
       <Field label="Gender" required>
-        <select className="select" defaultValue="Male">
+        <select className="select">
           <option>Male</option>
           <option>Female</option>
           <option>Other</option>
@@ -318,13 +188,11 @@ function PersonForm({ onOpenSnippet }: { onOpenSnippet: (s: any) => void }) {
       </Field>
 
       <Field label="Aadhaar number (masked)" required helper="Masked per UIDAI compliance">
-        <input className="input" style={{ fontFamily: 'var(--mono)' }} defaultValue="XXXX-XXXX-9142" />
-        <SourceTag type="extracted" doc="MehtaTech_Aadhaar_Card.pdf" />
+        <input className="input" style={{ fontFamily: 'var(--mono)' }} placeholder="XXXX-XXXX-XXXX" />
       </Field>
 
       <Field label="Signatory PAN" required>
-        <input className="input" style={{ fontFamily: 'var(--mono)' }} defaultValue="AAAFM1234E" />
-        <SourceTag type="extracted" doc="PAN_Card_Enterprise.pdf" />
+        <input className="input" style={{ fontFamily: 'var(--mono)' }} placeholder="e.g. ABCDE1234F" />
       </Field>
     </div>
   );
@@ -334,56 +202,49 @@ function ContactForm() {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
       <Field label="Mobile number (WhatsApp Active)" required>
-        <input className="input" defaultValue="+91 90040 55219" />
-        <SourceTag type="customer" doc="WhatsApp Inbound" />
+        <input className="input" placeholder="+91 …" />
       </Field>
       <Field label="Email ID" required>
-        <input className="input" type="email" defaultValue="arjun@mehtatech.in" />
-        <SourceTag type="extracted" doc="Electricity Bill" />
+        <input className="input" type="email" placeholder="email@example.in" />
       </Field>
     </div>
   );
 }
 
-function AddressForm({ onOpenSnippet }: { onOpenSnippet: (s: any) => void }) {
+function AddressForm() {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
       <div style={{ gridColumn: '1 / -1' }}>
         <Field label="Premises / Plant Address" required>
-          <input className="input" defaultValue="Plot 48, Electronics Zone, Hinjewadi Phase 1, Pune 411057" />
-          <SourceTag type="extracted" doc="Electricity_Bill_Factory.pdf" onInspect={() => onOpenSnippet({ label: 'Address', docName: 'Electricity_Bill_Factory.pdf', val: 'Plot 48, Electronics Zone, Hinjewadi Phase 1, Pune 411057' })} />
+          <input className="input" placeholder="Shop / Unit / Building / Street" />
         </Field>
       </div>
-      <Field label="City" required><input className="input" defaultValue="Pune" /></Field>
-      <Field label="State" required><select className="select" defaultValue="Maharashtra"><option>Maharashtra</option><option>Gujarat</option></select></Field>
-      <Field label="PIN Code" required><input className="input" defaultValue="411057" /></Field>
+      <Field label="City" required><input className="input" placeholder="City" /></Field>
+      <Field label="State" required>
+        <select className="select">
+          <option>Maharashtra</option>
+          <option>Gujarat</option>
+          <option>Karnataka</option>
+          <option>Delhi</option>
+          <option>Tamil Nadu</option>
+        </select>
+      </Field>
+      <Field label="PIN Code" required><input className="input" placeholder="PIN Code" /></Field>
     </div>
   );
 }
 
-function BankForm({ onOpenSnippet, navigate, appId }: { onOpenSnippet: any; navigate: any; appId: string }) {
+function BankForm({ appId }: { appId: string }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-      <Field label="Bank Account Number" required helper="Discrepancy detected between Cheque OCR & profile">
-        <input className="input" style={{ fontFamily: 'var(--mono)' }} defaultValue="50200084719283" />
-        <SourceTag type="conflict" doc="HDFC_Bank_Cancelled_Cheque.pdf" onInspect={() => onOpenSnippet({ label: 'Bank Account', docName: 'HDFC_Bank_Cancelled_Cheque.pdf', val: '50200084719283 vs Profile 50200084719288' })} />
+      <Field label="Bank Account Number" required>
+        <input className="input" style={{ fontFamily: 'var(--mono)' }} placeholder="Account number" />
       </Field>
       <Field label="IFSC Code" required>
-        <input className="input" style={{ fontFamily: 'var(--mono)' }} defaultValue="HDFC0001208" />
-        <SourceTag type="extracted" doc="HDFC_Bank_Cancelled_Cheque.pdf" />
+        <input className="input" style={{ fontFamily: 'var(--mono)' }} placeholder="IFSC Code" />
       </Field>
-      <Field label="Bank Name"><input className="input" defaultValue="HDFC Bank Ltd" /></Field>
-      <Field label="Branch"><input className="input" defaultValue="Hinjewadi IT Park" /></Field>
-
-      <div style={{ gridColumn: '1 / -1', padding: 12, background: 'var(--error-bg)', border: '1px solid var(--error-border)', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--error)' }}>
-          <AlertTriangle size={16} />
-          <span>Conflict detected: Cheque OCR extracted <strong>...83</strong> whereas prior profile has <strong>...88</strong>.</span>
-        </div>
-        <Button variant="primary" size="sm" onClick={() => navigate(`/applications/${appId}/auto-fill-review`)}>
-          Compare in Auto-Fill Review →
-        </Button>
-      </div>
+      <Field label="Bank Name"><input className="input" placeholder="Bank Name" /></Field>
+      <Field label="Branch"><input className="input" placeholder="Branch Name" /></Field>
     </div>
   );
 }
@@ -393,14 +254,16 @@ function ActivityForm() {
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
       <div style={{ gridColumn: '1 / -1' }}>
         <Field label="NIC 2-Digit Main Activity Code" required>
-          <select className="select" defaultValue="62">
+          <select className="select">
             <option value="62">62 — Computer programming, consultancy and related services</option>
             <option value="28">28 — Manufacture of structural metal products</option>
+            <option value="47">47 — Retail trade</option>
+            <option value="46">46 — Wholesale trade</option>
           </select>
         </Field>
       </div>
       <Field label="Activity Type" required>
-        <select className="select" defaultValue="Service"><option>Service</option><option>Manufacturing</option></select>
+        <select className="select"><option>Service</option><option>Manufacturing</option></select>
       </Field>
     </div>
   );
@@ -409,17 +272,14 @@ function ActivityForm() {
 function EnterpriseForm() {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-      <Field label="Total Investment in Plant & Machinery (₹)" required helper="Awaiting customer confirmation">
-        <input className="input" placeholder="Pending customer WhatsApp response" />
-        <SourceTag type="conflict" doc="Missing" />
+      <Field label="Total Investment in Plant & Machinery (₹)" required>
+        <input className="input" placeholder="e.g. 2500000" />
       </Field>
       <Field label="Previous Year Turnover (₹)" required>
-        <input className="input" placeholder="Pending customer WhatsApp response" />
-        <SourceTag type="conflict" doc="Missing" />
+        <input className="input" placeholder="e.g. 5000000" />
       </Field>
       <Field label="Number of Employees" required>
-        <input className="input" defaultValue="14" />
-        <SourceTag type="customer" doc="WhatsApp Followup" />
+        <input className="input" placeholder="e.g. 10" />
       </Field>
     </div>
   );
@@ -433,25 +293,22 @@ function DeclarationsForm() {
         'I confirm that this enterprise has not previously registered under Udyam or UAM.',
         'I consent to the statutory processing of this data for MSME Registration purposes.',
       ].map((d, i) => (
-        <label key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: 12, border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', cursor: 'pointer' }}>
-          <input type="checkbox" className="checkbox" defaultChecked style={{ marginTop: 2 }} />
-          <span style={{ fontSize: 13 }}>{d}</span>
+        <label key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, cursor: 'pointer' }}>
+          <input type="checkbox" className="checkbox" style={{ marginTop: 2 }} />
+          <span>{d}</span>
         </label>
       ))}
     </div>
   );
 }
 
-function ReviewStep({ customer }: { customer: any }) {
+function ReviewForm({ app, customer }: { app: any; customer: any }) {
   return (
-    <div>
-      <div style={{ padding: 12, background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', borderRadius: 'var(--radius-md)', fontSize: 13, color: 'var(--warning)', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-        <AlertTriangle size={16} /> 1 conflict in Bank Account and 2 missing metrics require resolution before statutory submission.
-      </div>
-      <div style={{ padding: 16, border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
-        <h4 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>Summary of Populated Details for {customer.name}</h4>
-        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-          Enterprise: Mehta Tech Solutions LLP · Constitution: LLP · PAN: AAAFM1234E · Aadhaar: XXXX-XXXX-9142.
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ padding: 14, background: 'var(--surface-1)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
+        <h4 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>Ready for Validation & Review</h4>
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+          Application {app.ref} for {customer.name}. Confirm to advance the requirement stage.
         </div>
       </div>
     </div>

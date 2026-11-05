@@ -20,7 +20,7 @@ export function ServiceUdyam() {
 
   return (
     <div>
-      <PageHeader title="MSME / Udyam Registration" subtitle="Service configuration, requirements, and readiness." breadcrumbs={[{ label: 'Services', to: '/services' }, { label: 'MSME / Udyam' }]} actions={<><Button variant="secondary" icon={<Settings size={16} />}>Configure</Button><Button variant="primary">Open Applications</Button></>} />
+      <PageHeader title="MSME / Udyam Registration" subtitle="Service configuration, requirements, and readiness." breadcrumbs={[{ label: 'Services' }, { label: 'MSME / Udyam' }]} actions={<><Button variant="secondary" icon={<Settings size={16} />}>Configure</Button><Button variant="primary">Open Applications</Button></>} />
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 }}>
         <Card>

@@ -5,13 +5,31 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { PageHeader, Card, Button, Badge } from '../../../components/ui';
+import { EmptyState } from '../../../components/feedback/EmptyState';
 import { processingQueueDocuments } from '../../../data/automationMockData';
 import { ENABLE_PROCESSING_QUEUE } from '../../../config/features';
 
 export function DocumentClassificationReview() {
   const { docId } = useParams();
   const navigate = useNavigate();
-  const doc = processingQueueDocuments.find(d => d.id === docId) || processingQueueDocuments[0];
+  const doc = processingQueueDocuments.find(d => d.id === docId);
+
+  if (!doc) {
+    return (
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Documents', to: '/documents' }, { label: 'Classification Review' }]}
+          title="Document Classification Review"
+        />
+        <EmptyState
+          icon={<FileText size={48} />}
+          title="No Document in Classification Queue"
+          description="There are currently no inbound documents waiting for classification."
+          action={<Button variant="primary" onClick={() => navigate(ENABLE_PROCESSING_QUEUE ? '/documents/queue' : '/documents')}>Back to Documents</Button>}
+        />
+      </div>
+    );
+  }
 
   const [selectedCategory, setSelectedCategory] = useState<string>(doc.detectedCategory);
   const [zoom, setZoom] = useState<number>(100);
@@ -124,16 +142,16 @@ export function DocumentClassificationReview() {
                 </div>
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11 }}>
                   <div>
-                    <span style={{ color: '#888', display: 'block', fontSize: 9 }}>Permanent Account Number:</span>
-                    <strong style={{ fontSize: 14, fontFamily: 'var(--mono)', letterSpacing: 1 }}>AAAFM1234E</strong>
+                    <span style={{ color: '#888', display: 'block', fontSize: 9 }}>Detected Classification:</span>
+                    <strong style={{ fontSize: 13, fontFamily: 'var(--mono)', letterSpacing: 0.5 }}>{doc.detectedCategory}</strong>
                   </div>
                   <div>
-                    <span style={{ color: '#888', display: 'block', fontSize: 9 }}>Entity Name:</span>
-                    <strong>MEHTA TECH SOLUTIONS LLP</strong>
+                    <span style={{ color: '#888', display: 'block', fontSize: 9 }}>Customer / Entity:</span>
+                    <strong>{doc.customerName || 'Pending Identification'}</strong>
                   </div>
                   <div>
-                    <span style={{ color: '#888', display: 'block', fontSize: 9 }}>Date of Incorporation:</span>
-                    <span>14/06/2019</span>
+                    <span style={{ color: '#888', display: 'block', fontSize: 9 }}>File Source:</span>
+                    <span>{doc.filename} ({doc.sourceChannel})</span>
                   </div>
                 </div>
               </div>

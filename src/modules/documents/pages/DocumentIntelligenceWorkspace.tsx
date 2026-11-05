@@ -2,16 +2,34 @@ import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ZoomIn, ZoomOut, Check, Edit2, ArrowLeft,
-  CheckCircle2, Download
+  CheckCircle2, Download, FileText
 } from 'lucide-react';
 import { PageHeader, Card, Button, Badge } from '../../../components/ui';
+import { EmptyState } from '../../../components/feedback/EmptyState';
 import { processingQueueDocuments } from '../../../data/automationMockData';
 import { ENABLE_PROCESSING_QUEUE } from '../../../config/features';
 
 export function DocumentIntelligenceWorkspace() {
   const { docId } = useParams();
   const navigate = useNavigate();
-  const doc = processingQueueDocuments.find(d => d.id === docId) || processingQueueDocuments[1]; // default PAN card
+  const doc = processingQueueDocuments.find(d => d.id === docId);
+
+  if (!doc) {
+    return (
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Documents', to: '/documents' }, { label: 'Intelligence Review' }]}
+          title="Document Intelligence Review Workspace"
+        />
+        <EmptyState
+          icon={<FileText size={48} />}
+          title="No Document in Extraction Workspace"
+          description="There are currently no document OCR extractions to review."
+          action={<Button variant="primary" onClick={() => navigate(ENABLE_PROCESSING_QUEUE ? '/documents/queue' : '/documents')}>Back to Documents</Button>}
+        />
+      </div>
+    );
+  }
 
   const [zoom, setZoom] = useState<number>(100);
   const [activePage] = useState<number>(1);
@@ -20,11 +38,10 @@ export function DocumentIntelligenceWorkspace() {
   const [editValue, setEditValue] = useState<string>('');
   const [editReason, setEditReason] = useState<string>('');
   const [fieldStates, setFieldStates] = useState<Record<string, { value: string; status: string; corrected?: boolean }>>({
-    enterprise_name: { value: 'Mehta Tech Solutions LLP', status: 'confirmed' },
-    pan_number: { value: 'AAAFM1234E', status: 'confirmed' },
-    applicant_name: { value: 'Arjun Ramesh Mehta', status: 'confirmed' },
-    bank_account_number: { value: '50200084719283', status: 'conflict' },
-    premises_address: { value: 'Plot 48, Electronics Zone, Hinjewadi Phase 1, Pune 411057', status: 'needs_review' },
+    enterprise_name: { value: doc?.customerName || 'Pending Extraction', status: 'needs_review' },
+    pan_number: { value: 'Pending OCR', status: 'needs_review' },
+    bank_account_number: { value: 'Pending Extraction', status: 'needs_review' },
+    date_of_incorporation: { value: '—', status: 'needs_review' },
   });
 
   const handleConfirmField = (key: string) => {
@@ -174,7 +191,7 @@ export function DocumentIntelligenceWorkspace() {
               >
                 <div style={{ fontSize: 10, color: '#777', textTransform: 'uppercase' }}>Permanent Account Number:</div>
                 <div style={{ fontSize: 18, fontWeight: 700, fontFamily: 'var(--mono)', letterSpacing: 2, color: '#222' }}>
-                  AAAFM1234E
+                  {fieldStates.pan_number?.value || 'Pending OCR'}
                 </div>
               </div>
 
@@ -192,7 +209,7 @@ export function DocumentIntelligenceWorkspace() {
               >
                 <div style={{ fontSize: 10, color: '#777', textTransform: 'uppercase' }}>Name:</div>
                 <div style={{ fontSize: 15, fontWeight: 700, color: '#222' }}>
-                  MEHTA TECH SOLUTIONS LLP
+                  {fieldStates.enterprise_name?.value || doc.customerName || 'Pending Extraction'}
                 </div>
               </div>
 
@@ -206,12 +223,12 @@ export function DocumentIntelligenceWorkspace() {
               >
                 <div style={{ fontSize: 10, color: '#777', textTransform: 'uppercase' }}>Date of Incorporation:</div>
                 <div style={{ fontSize: 13, fontWeight: 600, color: '#444' }}>
-                  14/06/2019
+                  {fieldStates.date_of_incorporation?.value || '—'}
                 </div>
               </div>
 
               <div style={{ marginTop: 'auto', borderTop: '1px solid #E0D8D0', paddingTop: 10, display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#888' }}>
-                <span>Source: WhatsApp Drop (MehtaTech_Aadhaar_Card.pdf)</span>
+                <span>Source: {doc.sourceChannel} ({doc.filename})</span>
                 <span>Page 1 of 1</span>
               </div>
             </div>

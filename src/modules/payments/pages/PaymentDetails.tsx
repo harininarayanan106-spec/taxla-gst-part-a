@@ -1,11 +1,31 @@
-import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { ArrowLeft, CheckCircle2, AlertCircle, CreditCard } from 'lucide-react';
 import { Card, Button, PageHeader } from '../../../components/ui';
+import { EmptyState } from '../../../components/feedback/EmptyState';
 import { getPayment, getCustomer, getApplication } from '../../../data/mockData';
 
 export function PaymentDetails() {
   const { paymentId } = useParams();
-  const p = getPayment(paymentId || 'p1');
+  const navigate = useNavigate();
+  const p = getPayment(paymentId);
+
+  if (!p) {
+    return (
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Payments', to: '/payments' }, { label: 'Payment Details' }]}
+          title="Payment Details"
+        />
+        <EmptyState
+          icon={<CreditCard size={48} />}
+          title="Payment Not Found"
+          description="The requested payment record does not exist or has been removed."
+          action={<Button variant="primary" onClick={() => navigate('/payments')}>Back to Payments</Button>}
+        />
+      </div>
+    );
+  }
+
   const c = getCustomer(p.customerId);
   const app = getApplication(p.appId);
 
@@ -42,7 +62,7 @@ export function PaymentDetails() {
           <Card>
             <h3 style={{ fontSize: 13, marginBottom: 12 }}>Linked Records</h3>
             <Link to={`/customers/${c.id}`} style={{ fontSize: 13, color: 'var(--orange-deep)', display: 'block', marginBottom: 4 }}>Customer: {c.name}</Link>
-            <Link to={`/applications/${app.id}`} style={{ fontSize: 13, color: 'var(--orange-deep)' }}>Application: {app.ref}</Link>
+            {app && <Link to={`/applications/${app.id}`} style={{ fontSize: 13, color: 'var(--orange-deep)' }}>Application: {app.ref}</Link>}
           </Card>
           <Card>
             <h3 style={{ fontSize: 13, marginBottom: 12 }}>Payment Details</h3>

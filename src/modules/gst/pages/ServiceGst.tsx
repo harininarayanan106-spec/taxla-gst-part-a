@@ -23,7 +23,7 @@ export function ServiceGst() {
       <PageHeader
         title="GST Registration & Filing"
         subtitle="Goods and Services Tax registration, composition scheme, and compliance lifecycle."
-        breadcrumbs={[{ label: 'Services', to: '/services' }, { label: 'GST' }]}
+        breadcrumbs={[{ label: 'Services' }, { label: 'GST Registration' }]}
         actions={
           <>
             <Button variant="secondary" icon={<Settings size={16} />}>Configure</Button>

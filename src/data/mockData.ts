@@ -1,5 +1,5 @@
-// Fictional, consistent sample data for the TAXLA prototype.
-// All records are interconnected so the prototype tells one coherent story.
+// Dynamic storage layer for TAXLA UI.
+// Initial state is clean/empty (no test data). All additions from UI are saved dynamically to localStorage.
 
 export type Employee = {
   id: string;
@@ -12,17 +12,6 @@ export type Employee = {
   openTasks: number;
   overdueTasks: number;
 };
-
-export const employees: Employee[] = [
-  { id: 'e1', name: 'Priya Sharma', email: 'priya@aincuru.in', role: 'Operations Lead', initials: 'PS', status: 'active', assignedApps: 14, openTasks: 5, overdueTasks: 1 },
-  { id: 'e2', name: 'Rahul Verma', email: 'rahul@aincuru.in', role: 'Senior Associate', initials: 'RV', status: 'active', assignedApps: 9, openTasks: 3, overdueTasks: 0 },
-  { id: 'e3', name: 'Ananya Iyer', email: 'ananya@aincuru.in', role: 'Review Officer', initials: 'AI', status: 'active', assignedApps: 6, openTasks: 4, overdueTasks: 2 },
-  { id: 'e4', name: 'Karthik Nair', email: 'karthik@aincuru.in', role: 'Associate', initials: 'KN', status: 'active', assignedApps: 4, openTasks: 2, overdueTasks: 0 },
-  { id: 'e5', name: 'Meera Joshi', email: 'meera@aincuru.in', role: 'Associate', initials: 'MJ', status: 'invited', assignedApps: 0, openTasks: 0, overdueTasks: 0 },
-];
-
-export const getEmployee = (id: string) => employees.find(e => e.id === id)!;
-export const currentUserId = 'e1';
 
 export type Customer = {
   id: string;
@@ -37,18 +26,8 @@ export type Customer = {
   lastActivity: string;
 };
 
-export const customers: Customer[] = [
-  { id: 'c1', name: 'Suresh Patel', business: 'Patel Fabrications', phone: '+91 98250 14302', email: 'suresh@patelfab.in', city: 'Ahmedabad', status: 'active', assignedTo: 'e1', appCount: 2, lastActivity: '2026-10-28T10:30:00' },
-  { id: 'c2', name: 'Lakshmi Reddy', business: 'Reddy Organic Foods', phone: '+91 99120 88741', email: 'lakshmi@reddyorganic.in', city: 'Hyderabad', status: 'active', assignedTo: 'e2', appCount: 1, lastActivity: '2026-10-27T16:00:00' },
-  { id: 'c3', name: 'Arjun Mehta', business: 'Mehta Tech Solutions', phone: '+91 90040 55219', email: 'arjun@mehtatech.in', city: 'Pune', status: 'active', assignedTo: 'e1', appCount: 1, lastActivity: '2026-10-28T14:15:00' },
-  { id: 'c4', name: 'Deepa Krishnan', business: 'Krishnan Handicrafts', phone: '+91 98401 22310', email: 'deepa@krishnanhc.in', city: 'Chennai', status: 'active', assignedTo: 'e3', appCount: 0, lastActivity: '2026-10-25T11:00:00' },
-  { id: 'c5', name: 'Vikram Singh', business: 'Singh Logistics', phone: '+91 97790 34128', email: 'vikram@singhlogistics.in', city: 'Jaipur', status: 'active', assignedTo: 'e2', appCount: 1, lastActivity: '2026-10-26T09:45:00' },
-  { id: 'c6', name: 'Fatima Sheikh', business: 'Sheikh Textiles', phone: '+91 98200 67143', email: 'fatima@sheikhtex.in', city: 'Mumbai', status: 'active', assignedTo: 'e4', appCount: 1, lastActivity: '2026-10-28T08:20:00' },
-];
-
-export const getCustomer = (id: string) => customers.find(c => c.id === id)!;
-
 export type LeadStatus = 'new' | 'contacted' | 'qualified' | 'unqualified' | 'converted';
+
 export type Lead = {
   id: string;
   name: string;
@@ -64,16 +43,6 @@ export type Lead = {
   updated: string;
   customerId?: string;
 };
-
-export const leads: Lead[] = [
-  { id: 'l1', name: 'Rajesh Gupta', business: 'Gupta Traders', phone: '+91 98111 22334', email: 'rajesh@guptatraders.in', service: 'MSME/Udyam', source: 'WhatsApp', status: 'qualified', assignedTo: 'e1', lastContact: '2026-10-28T11:00:00', nextFollowUp: '2026-10-29T10:00:00', updated: '2026-10-28T11:00:00', customerId: 'c3' },
-  { id: 'l2', name: 'Sneha Agarwal', business: 'Agarwal Sweets', phone: '+91 99710 44556', email: 'sneha@agarwalsweets.in', service: 'MSME/Udyam', source: 'Referral', status: 'contacted', assignedTo: 'e2', lastContact: '2026-10-27T15:30:00', nextFollowUp: '2026-10-29T12:00:00', updated: '2026-10-27T15:30:00' },
-  { id: 'l3', name: 'Mahesh Yadav', business: 'Yadav Construction', phone: '+91 90090 11223', email: 'mahesh@yadavconst.in', service: 'GST Registration', source: 'Direct', status: 'new', assignedTo: 'e4', lastContact: '2026-10-28T09:00:00', nextFollowUp: '2026-10-30T10:00:00', updated: '2026-10-28T09:00:00' },
-  { id: 'l4', name: 'Pooja Bhatt', business: 'Bhatt Florists', phone: '+91 98670 33445', email: 'pooja@bhattflorists.in', service: 'MSME/Udyam', source: 'WhatsApp', status: 'new', assignedTo: 'e1', lastContact: '2026-10-28T13:00:00', nextFollowUp: '2026-10-29T11:00:00', updated: '2026-10-28T13:00:00' },
-  { id: 'l5', name: 'Suresh Patel', business: 'Patel Fabrications', phone: '+91 98250 14302', email: 'suresh@patelfab.in', service: 'MSME/Udyam', source: 'WhatsApp', status: 'converted', assignedTo: 'e1', lastContact: '2026-10-20T10:00:00', nextFollowUp: '', updated: '2026-10-20T10:00:00', customerId: 'c1' },
-];
-
-export const getLead = (id: string) => leads.find(l => l.id === id)!;
 
 export type AppStage =
   | 'draft' | 'requirements_pending' | 'documents_pending' | 'validation_required'
@@ -123,19 +92,6 @@ export type Application = {
   conversationId?: string;
 };
 
-export const applications: Application[] = [
-  { id: 'a1', ref: 'TX-2026-0142', customerId: 'c1', service: 'MSME/Udyam', stage: 'awaiting_review', assignedTo: 'e3', priority: 'high', paymentStatus: 'paid', updated: '2026-10-28T14:15:00', created: '2026-10-20T10:00:00', requirementsProgress: 100, documentsComplete: true, validationPassed: true, leadId: 'l5', collectionMethod: 'form_first', sourceChannel: 'Public Form', conversationId: 'cv3' },
-  { id: 'a2', ref: 'TX-2026-0151', customerId: 'c2', service: 'MSME/Udyam', stage: 'documents_pending', assignedTo: 'e2', priority: 'medium', paymentStatus: 'pending', updated: '2026-10-28T09:30:00', created: '2026-10-24T11:00:00', requirementsProgress: 85, documentsComplete: false, validationPassed: false, collectionMethod: 'hybrid', sourceChannel: 'WhatsApp', conversationId: 'cv5' },
-  { id: 'a3', ref: 'TX-2026-0155', customerId: 'c3', service: 'MSME/Udyam', stage: 'validation_required', assignedTo: 'e1', priority: 'high', paymentStatus: 'pending', updated: '2026-10-28T16:00:00', created: '2026-10-26T14:00:00', requirementsProgress: 88, documentsComplete: true, validationPassed: false, leadId: 'l1', collectionMethod: 'document_first', sourceChannel: 'WhatsApp', extractedFieldsCount: 14, reviewRequiredCount: 2, missingFieldsCount: 2, conflictCount: 1, customerConfirmationStatus: 'pending', conversationId: 'cv2' },
-  { id: 'a4', ref: 'TX-2026-0158', customerId: 'c5', service: 'MSME/Udyam', stage: 'awaiting_customer', assignedTo: 'e2', priority: 'medium', paymentStatus: 'not_required', updated: '2026-10-27T11:00:00', created: '2026-10-22T09:00:00', requirementsProgress: 60, documentsComplete: false, validationPassed: false, collectionMethod: 'document_first', sourceChannel: 'WhatsApp' },
-  { id: 'a5', ref: 'TX-2026-0160', customerId: 'c6', service: 'MSME/Udyam', stage: 'automation_running', assignedTo: 'e4', priority: 'high', paymentStatus: 'paid', updated: '2026-10-28T08:20:00', created: '2026-10-18T10:00:00', requirementsProgress: 100, documentsComplete: true, validationPassed: true, collectionMethod: 'form_first', sourceChannel: 'WhatsApp', conversationId: 'cv4' },
-  { id: 'a6', ref: 'TX-2026-0161', customerId: 'c1', service: 'MSME/Udyam', stage: 'outcome_verification', assignedTo: 'e4', priority: 'high', paymentStatus: 'paid', updated: '2026-10-28T07:00:00', created: '2026-10-15T10:00:00', requirementsProgress: 100, documentsComplete: true, validationPassed: true, collectionMethod: 'hybrid', sourceChannel: 'Direct' },
-  { id: 'a7', ref: 'TX-2026-0163', customerId: 'c3', service: 'MSME/Udyam', stage: 'completed', assignedTo: 'e1', priority: 'low', paymentStatus: 'paid', updated: '2026-10-22T15:00:00', created: '2026-10-10T10:00:00', requirementsProgress: 100, documentsComplete: true, validationPassed: true, collectionMethod: 'document_first', sourceChannel: 'WhatsApp' },
-  { id: 'a8', ref: 'TX-2026-0165', customerId: 'c5', service: 'MSME/Udyam', stage: 'failed', assignedTo: 'e2', priority: 'high', paymentStatus: 'paid', updated: '2026-10-27T18:00:00', created: '2026-10-19T10:00:00', requirementsProgress: 100, documentsComplete: true, validationPassed: true, collectionMethod: 'form_first', sourceChannel: 'Public Form' },
-];
-
-export const getApplication = (id: string) => applications.find(a => a.id === id)!;
-
 export type Conversation = {
   id: string;
   name: string;
@@ -161,103 +117,6 @@ export type Conversation = {
   }[];
 };
 
-export const conversations: Conversation[] = [
-  {
-    id: 'cv1',
-    name: 'Pooja Bhatt',
-    phone: '+91 98670 33445',
-    preview: 'What documents do I need for Udyam?',
-    time: '14:32',
-    unread: true,
-    status: 'New enquiry',
-    assignedTo: 'e1',
-    leadId: 'l4',
-    applicationId: 'a3',
-    collectionMethod: 'Document-First',
-    collectionStatus: 'Documents Processing',
-    attachments: [
-      { id: 'att-1', name: 'Aadhaar_Card_Pooja.pdf', type: 'PDF', size: '1.2 MB', category: 'Identity Proof', status: 'extracted', time: '14:35' },
-      { id: 'att-2', name: 'PAN_Card.pdf', type: 'PDF', size: '780 KB', category: 'PAN Card', status: 'needs_review', time: '14:36' },
-    ],
-  },
-  {
-    id: 'cv2',
-    name: 'Rajesh Gupta',
-    phone: '+91 98111 22334',
-    preview: 'I have uploaded the Aadhaar card and PAN',
-    time: '13:45',
-    unread: false,
-    status: 'In progress',
-    assignedTo: 'e1',
-    customerId: 'c3',
-    leadId: 'l1',
-    applicationId: 'a3',
-    collectionMethod: 'Document-First',
-    collectionStatus: 'Information Review Required',
-    attachments: [
-      { id: 'att-3', name: 'MehtaTech_Aadhaar_Card.pdf', type: 'PDF', size: '1.4 MB', category: 'Identity Proof (Aadhaar)', status: 'extracted', time: '14:15' },
-      { id: 'att-4', name: 'PAN_Card_Enterprise.pdf', type: 'PDF', size: '820 KB', category: 'PAN Card', status: 'needs_review', time: '14:18' },
-      { id: 'att-5', name: 'HDFC_Bank_Cancelled_Cheque.pdf', type: 'PDF', size: '2.1 MB', category: 'Bank Proof', status: 'needs_review', time: '14:22' },
-      { id: 'att-6', name: 'Electricity_Bill_Factory.pdf', type: 'PDF', size: '3.4 MB', category: 'Address Proof', status: 'extracted', time: '14:26' },
-    ],
-  },
-  {
-    id: 'cv3',
-    name: 'Suresh Patel',
-    phone: '+91 98250 14302',
-    preview: 'Thank you for the update',
-    time: '11:20',
-    unread: false,
-    status: 'Existing customer',
-    assignedTo: 'e1',
-    customerId: 'c1',
-    applicationId: 'a1',
-    collectionMethod: 'Form-First',
-    collectionStatus: 'Requirements Complete',
-  },
-  {
-    id: 'cv4',
-    name: 'Fatima Sheikh',
-    phone: '+91 98200 67143',
-    preview: 'When will the certificate be ready?',
-    time: '10:05',
-    unread: true,
-    status: 'Follow-up',
-    assignedTo: 'e4',
-    customerId: 'c6',
-    applicationId: 'a5',
-    collectionMethod: 'Form-First',
-    collectionStatus: 'Requirements Complete',
-  },
-  {
-    id: 'cv5',
-    name: 'Lakshmi Reddy',
-    phone: '+91 99120 88741',
-    preview: 'Can you share the payment link?',
-    time: 'Yesterday',
-    unread: false,
-    status: 'Payment pending',
-    assignedTo: 'e2',
-    customerId: 'c2',
-    applicationId: 'a2',
-    collectionMethod: 'Document-First',
-    collectionStatus: 'Documents Received',
-  },
-  {
-    id: 'cv6',
-    name: 'Unknown contact',
-    phone: '+91 90000 12345',
-    preview: 'Hi, I want to register my business',
-    time: 'Yesterday',
-    unread: true,
-    status: 'Unassigned',
-    assignedTo: '',
-    collectionStatus: 'Form Not Opened',
-  },
-];
-
-export const getConversation = (id: string) => conversations.find(c => c.id === id)!;
-
 export type Message = {
   id: string;
   conversationId: string;
@@ -279,181 +138,6 @@ export type Message = {
   };
 };
 
-export const messages: Message[] = [
-  // Conversation 1 - Pooja Bhatt (Qualification Flow)
-  { id: 'm1', conversationId: 'cv1', direction: 'in', senderType: 'customer', text: 'Hi, I heard about your business registration service', time: '14:30' },
-  {
-    id: 'm2',
-    conversationId: 'cv1',
-    direction: 'out',
-    senderType: 'bot',
-    text: `*Welcome to AINCURU Statutory Services!* 🇮🇳\nWe assist businesses with certified MSME/Udyam certificates, GST, and statutory licenses.\n\nPlease select the service you wish to apply for:`,
-    time: '14:31',
-    status: 'delivered',
-    interactiveOptions: [
-      { label: '1. MSME / Udyam Registration', value: 'udyam', selected: true },
-      { label: '2. GST Registration (Planned)', value: 'gst' },
-      { label: '3. Company Incorporation (Planned)', value: 'incorporation' },
-    ],
-  },
-  { id: 'm3', conversationId: 'cv1', direction: 'in', senderType: 'customer', text: '1. MSME / Udyam Registration', time: '14:31' },
-  {
-    id: 'm4',
-    conversationId: 'cv1',
-    direction: 'out',
-    senderType: 'bot',
-    text: `Great choice! To ensure fast clearance, please answer 3 quick qualification questions:\n\n*Question 1 of 3:*\nDo you have an active Aadhaar card linked with your mobile number for OTP verification?`,
-    time: '14:32',
-    status: 'read',
-    interactiveOptions: [
-      { label: '✅ Yes, mobile is linked with Aadhaar', value: 'yes', selected: true },
-      { label: '❌ No, not linked yet', value: 'no' },
-    ],
-  },
-  { id: 'm5', conversationId: 'cv1', direction: 'in', senderType: 'customer', text: 'Yes, mobile is linked with Aadhaar', time: '14:32' },
-  {
-    id: 'm6',
-    conversationId: 'cv1',
-    direction: 'out',
-    senderType: 'bot',
-    text: `*Question 2 of 3:*\nDo you have an active Permanent Account Number (PAN) in your name or enterprise name?`,
-    time: '14:33',
-    status: 'read',
-    interactiveOptions: [
-      { label: '✅ Yes, I have an active PAN', value: 'yes', selected: true },
-      { label: '❌ No, PAN is not ready', value: 'no' },
-    ],
-  },
-  { id: 'm7', conversationId: 'cv1', direction: 'in', senderType: 'customer', text: 'Yes, I have an active PAN', time: '14:33' },
-  {
-    id: 'm8',
-    conversationId: 'cv1',
-    direction: 'out',
-    senderType: 'bot',
-    text: `*Question 3 of 3:*\nWhat is the primary activity of your business?`,
-    time: '14:34',
-    status: 'read',
-    interactiveOptions: [
-      { label: 'Manufacturing / Production', value: 'mfg' },
-      { label: 'Services / Professional / IT', value: 'services', selected: true },
-      { label: 'Trading / Retail / Wholesale', value: 'trading' },
-    ],
-  },
-  { id: 'm9', conversationId: 'cv1', direction: 'in', senderType: 'customer', text: 'Services / Professional / IT', time: '14:34' },
-  {
-    id: 'm10',
-    conversationId: 'cv1',
-    direction: 'system',
-    senderType: 'system',
-    text: '⚡ Automation Event: Service qualification completed. Lead created (L-004), Application created (TX-2026-0155), assigned to Priya Sharma (Operations Lead).',
-    time: '14:34',
-  },
-  {
-    id: 'm11',
-    conversationId: 'cv1',
-    direction: 'out',
-    senderType: 'bot',
-    text: `🎉 *Application Initiated Successfully!*\n\nApplication Reference: *TX-2026-0155*\nAssigned Operations Officer: *Priya Sharma*\n\nYou can complete the statutory requirement form using this secure link:\nhttps://taxla.aincuru.in/public/requirements/tok-pooja-88\n\n👉 *Prefer WhatsApp?* You do NOT need to fill out the form! Simply send your documents right here on WhatsApp (Aadhaar, PAN, Bank Statement/Cheque, Electricity Bill). Our AI document intelligence will extract the information and prepare your application for review.`,
-    time: '14:35',
-    status: 'read',
-    isFormLink: true,
-    linkUrl: '/public/requirements/tok-pooja-88',
-  },
-  {
-    id: 'm12',
-    conversationId: 'cv1',
-    direction: 'in',
-    senderType: 'customer',
-    text: 'Sending Aadhaar and PAN now!',
-    time: '14:35',
-    attachment: { name: 'Aadhaar_Card_Pooja.pdf', type: 'PDF', size: '1.2 MB', category: 'Identity Proof', status: 'extracted' },
-  },
-  {
-    id: 'm13',
-    conversationId: 'cv1',
-    direction: 'in',
-    senderType: 'customer',
-    text: 'Here is the PAN card scan',
-    time: '14:36',
-    attachment: { name: 'PAN_Card.pdf', type: 'PDF', size: '780 KB', category: 'PAN Card', status: 'needs_review' },
-  },
-  {
-    id: 'm14',
-    conversationId: 'cv1',
-    direction: 'out',
-    senderType: 'bot',
-    text: `✅ *Documents Received & Processing*\nWe received your 2 files. Classification and OCR extraction are underway. 4 fields have been pre-filled into your application.`,
-    time: '14:37',
-    status: 'delivered',
-  },
-
-  // Conversation 2 - Rajesh Gupta / Arjun Mehta
-  { id: 'm21', conversationId: 'cv2', direction: 'in', senderType: 'customer', text: 'Hello, I received the link but sending files on WhatsApp instead.', time: '14:12' },
-  {
-    id: 'm22',
-    conversationId: 'cv2',
-    direction: 'out',
-    senderType: 'employee',
-    senderName: 'Priya Sharma',
-    text: 'Hello Rajesh! That is completely fine. Please share your Aadhaar, enterprise PAN, electricity bill and cancelled cheque here. We will extract all details automatically.',
-    time: '14:13',
-    status: 'read',
-  },
-  {
-    id: 'm23',
-    conversationId: 'cv2',
-    direction: 'in',
-    senderType: 'customer',
-    text: 'Aadhaar Card uploaded',
-    time: '14:15',
-    attachment: { name: 'MehtaTech_Aadhaar_Card.pdf', type: 'PDF', size: '1.4 MB', category: 'Identity Proof (Aadhaar)', status: 'extracted' },
-  },
-  {
-    id: 'm24',
-    conversationId: 'cv2',
-    direction: 'in',
-    senderType: 'customer',
-    text: 'Enterprise PAN Card',
-    time: '14:18',
-    attachment: { name: 'PAN_Card_Enterprise.pdf', type: 'PDF', size: '820 KB', category: 'PAN Card', status: 'needs_review' },
-  },
-  {
-    id: 'm25',
-    conversationId: 'cv2',
-    direction: 'in',
-    senderType: 'customer',
-    text: 'Cancelled cheque for our current account',
-    time: '14:22',
-    attachment: { name: 'HDFC_Bank_Cancelled_Cheque.pdf', type: 'PDF', size: '2.1 MB', category: 'Bank Proof', status: 'needs_review' },
-  },
-  {
-    id: 'm26',
-    conversationId: 'cv2',
-    direction: 'in',
-    senderType: 'customer',
-    text: 'Factory electricity bill for Hinjewadi plant',
-    time: '14:26',
-    attachment: { name: 'Electricity_Bill_Factory.pdf', type: 'PDF', size: '3.4 MB', category: 'Address Proof', status: 'extracted' },
-  },
-  {
-    id: 'm27',
-    conversationId: 'cv2',
-    direction: 'system',
-    senderType: 'system',
-    text: '📄 OCR Complete: 4 documents processed. 14 fields populated into Requirement Form. 2 fields require employee review. 1 bank account discrepancy detected.',
-    time: '14:27',
-  },
-  {
-    id: 'm28',
-    conversationId: 'cv2',
-    direction: 'system',
-    senderType: 'note',
-    senderName: 'Priya Sharma (Internal Note)',
-    text: 'Checked electricity bill: matches Hinjewadi Phase 1. Bank account number has slight MICR ambiguity (ending in 83 vs prior profile 88). Need manual review before validation.',
-    time: '14:30',
-  },
-];
-
 export type DocItem = {
   id: string;
   appId: string;
@@ -463,19 +147,6 @@ export type DocItem = {
   uploaded: string;
   type: string;
 };
-
-export const documents: DocItem[] = [
-  { id: 'd1', appId: 'a1', name: 'Aadhaar_Card.pdf', category: 'Identity Proof', status: 'accepted', uploaded: '2026-10-25T10:00:00', type: 'PDF' },
-  { id: 'd2', appId: 'a1', name: 'PAN_Card.pdf', category: 'PAN Card', status: 'accepted', uploaded: '2026-10-25T10:05:00', type: 'PDF' },
-  { id: 'd3', appId: 'a1', name: 'Bank_Statement.pdf', category: 'Bank Proof', status: 'needs_review', uploaded: '2026-10-26T09:00:00', type: 'PDF' },
-  { id: 'd4', appId: 'a1', name: 'Electricity_Bill.pdf', category: 'Address Proof', status: 'extracted', uploaded: '2026-10-26T09:10:00', type: 'PDF' },
-  { id: 'd5', appId: 'a2', name: 'Aadhaar_scan.jpg', category: 'Identity Proof', status: 'processing', uploaded: '2026-10-27T14:00:00', type: 'JPG' },
-  { id: 'd6', appId: 'a2', name: '', category: 'PAN Card', status: 'requested', uploaded: '', type: '' },
-  { id: 'd7', appId: 'a3', name: 'GST_Registration.pdf', category: 'GST Certificate', status: 'rejected', uploaded: '2026-10-27T11:00:00', type: 'PDF' },
-  { id: 'd8', appId: 'a3', name: 'Partnership_Deed.pdf', category: 'Business Proof', status: 'uploaded', uploaded: '2026-10-28T10:00:00', type: 'PDF' },
-];
-
-export const getDocumentsByApp = (appId: string) => documents.filter(d => d.appId === appId);
 
 export type ExtractedField = {
   id: string;
@@ -487,17 +158,6 @@ export type ExtractedField = {
   confidence: number;
 };
 
-export const extractedFields: ExtractedField[] = [
-  { id: 'f1', docId: 'd1', field: 'Full Name', value: 'Suresh Kumar Patel', source: 'Aadhaar_Card.pdf · Page 1', status: 'confirmed', confidence: 0.98 },
-  { id: 'f2', docId: 'd1', field: 'Aadhaar Number', value: 'XXXX-XXXX-7842', source: 'Aadhaar_Card.pdf · Page 1', status: 'confirmed', confidence: 0.99 },
-  { id: 'f3', docId: 'd2', field: 'PAN Number', value: 'ABCPP1234K', source: 'PAN_Card.pdf · Page 1', status: 'needs_review', confidence: 0.85 },
-  { id: 'f4', docId: 'd4', field: 'Address', value: '42, Satellite Road, Ahmedabad, Gujarat 380015', source: 'Electricity_Bill.pdf · Page 1', status: 'proposed', confidence: 0.72 },
-  { id: 'f5', docId: 'd3', field: 'Bank Account No.', value: '30294857120', source: 'Bank_Statement.pdf · Page 1', status: 'conflict', confidence: 0.65 },
-  { id: 'f6', docId: 'd3', field: 'IFSC Code', value: 'SBIN0001432', source: 'Bank_Statement.pdf · Page 1', status: 'proposed', confidence: 0.90 },
-];
-
-export const getExtractedFieldsByDoc = (docId: string) => extractedFields.filter(f => f.docId === docId);
-
 export type ValidationCheck = {
   id: string;
   appId: string;
@@ -507,17 +167,6 @@ export type ValidationCheck = {
   result: 'passed' | 'warning' | 'failed' | 'not_run';
   relatedField?: string;
 };
-
-export const validationChecks: ValidationCheck[] = [
-  { id: 'v1', appId: 'a3', category: 'Identity & Consistency', name: 'Name consistency across documents', description: 'Aadhaar, PAN and bank statement names must match.', result: 'warning', relatedField: 'Full Name' },
-  { id: 'v2', appId: 'a3', category: 'Identity & Consistency', name: 'PAN format check', description: 'PAN number must be 10 alphanumeric characters.', result: 'passed', relatedField: 'PAN Number' },
-  { id: 'v3', appId: 'a3', category: 'Required Fields', name: 'All mandatory fields present', description: 'Business name, activity, and bank details required.', result: 'failed', relatedField: 'Bank Account No.' },
-  { id: 'v4', appId: 'a3', category: 'Document Evidence', name: 'Address proof valid', description: 'Utility bill must be less than 3 months old.', result: 'passed', relatedField: 'Address' },
-  { id: 'v5', appId: 'a3', category: 'Service-Specific Rules', name: 'Plant & machinery declaration', description: 'Investment in plant and machinery within MSME limits.', result: 'not_run' },
-  { id: 'v6', appId: 'a3', category: 'Declarations', name: 'Self-declaration accepted', description: 'Applicant must confirm the declaration checkbox.', result: 'not_run' },
-];
-
-export const getValidationChecks = (appId: string) => validationChecks.filter(v => v.appId === appId);
 
 export type Task = {
   id: string;
@@ -532,17 +181,6 @@ export type Task = {
   updated: string;
 };
 
-export const tasks: Task[] = [
-  { id: 't1', title: 'Review Aadhaar document for TX-2026-0142', appId: 'a1', assignee: 'e3', priority: 'high', due: '2026-10-29T12:00:00', status: 'in_progress', updated: '2026-10-28T14:00:00' },
-  { id: 't2', title: 'Call Rajesh Gupta for missing PAN', appId: 'a3', leadId: 'l1', customerId: 'c3', assignee: 'e1', priority: 'high', due: '2026-10-29T10:00:00', status: 'open', updated: '2026-10-28T13:00:00' },
-  { id: 't3', title: 'Send payment link to Lakshmi Reddy', appId: 'a2', customerId: 'c2', assignee: 'e2', priority: 'medium', due: '2026-10-28T17:00:00', status: 'overdue', updated: '2026-10-27T16:00:00' },
-  { id: 't4', title: 'Verify outcome for TX-2026-0161', appId: 'a6', assignee: 'e4', priority: 'high', due: '2026-10-29T09:00:00', status: 'open', updated: '2026-10-28T07:00:00' },
-  { id: 't5', title: 'Resolve workflow failure TX-2026-0165', appId: 'a8', assignee: 'e2', priority: 'high', due: '2026-10-29T11:00:00', status: 'open', updated: '2026-10-27T18:00:00' },
-  { id: 't6', title: 'Follow up with Pooja Bhatt', leadId: 'l4', assignee: 'e1', priority: 'medium', due: '2026-10-29T11:00:00', status: 'open', updated: '2026-10-28T13:00:00' },
-];
-
-export const getTasksByAssignee = (empId: string) => tasks.filter(t => t.assignee === empId);
-
 export type ActivityEvent = {
   id: string;
   appId?: string;
@@ -552,18 +190,6 @@ export type ActivityEvent = {
   detail: string;
   time: string;
 };
-
-export const activityEvents: ActivityEvent[] = [
-  { id: 'ev1', appId: 'a1', actor: 'Ananya Iyer', actorType: 'employee', action: 'Document accepted', detail: 'Aadhaar_Card.pdf marked as accepted', time: '2026-10-28T14:15:00' },
-  { id: 'ev2', appId: 'a1', actor: 'System', actorType: 'system', action: 'Validation passed', detail: 'Identity consistency check completed', time: '2026-10-28T13:00:00' },
-  { id: 'ev3', appId: 'a1', actor: 'Suresh Patel', actorType: 'customer', action: 'Document uploaded', detail: 'PAN_Card.pdf uploaded via customer link', time: '2026-10-25T10:05:00' },
-  { id: 'ev4', appId: 'a1', actor: 'Priya Sharma', actorType: 'employee', action: 'Application created', detail: 'Application created from lead L-005', time: '2026-10-20T10:00:00' },
-  { id: 'ev5', appId: 'a3', actor: 'System', actorType: 'system', action: 'Validation failed', detail: 'Bank Account No. has conflicting values across documents', time: '2026-10-28T16:00:00' },
-  { id: 'ev6', appId: 'a5', actor: 'System', actorType: 'system', action: 'Workflow started', detail: 'Udyam registration automation run initiated', time: '2026-10-28T08:20:00' },
-  { id: 'ev7', appId: 'a6', actor: 'System', actorType: 'system', action: 'Outcome uncertain', detail: 'Portal submission acknowledged but verification pending', time: '2026-10-28T07:00:00' },
-];
-
-export const getActivityByApp = (appId: string) => activityEvents.filter(e => e.appId === appId);
 
 export type WorkflowRun = {
   id: string;
@@ -579,15 +205,6 @@ export type WorkflowRun = {
   retryCount: number;
 };
 
-export const workflowRuns: WorkflowRun[] = [
-  { id: 'w1', ref: 'WR-2026-0089', appId: 'a5', service: 'MSME/Udyam', version: 'v2.1', step: 'Submit to Udyam Portal', status: 'running', started: '2026-10-28T08:20:00', lastProgress: '2026-10-28T08:35:00', retryCount: 0 },
-  { id: 'w2', ref: 'WR-2026-0087', appId: 'a6', service: 'MSME/Udyam', version: 'v2.1', step: 'Verify Outcome', status: 'outcome_unknown', started: '2026-10-28T07:00:00', lastProgress: '2026-10-28T07:30:00', retryCount: 0 },
-  { id: 'w3', ref: 'WR-2026-0085', appId: 'a1', service: 'MSME/Udyam', version: 'v2.0', step: 'Approved Snapshot created', status: 'completed', started: '2026-10-27T10:00:00', lastProgress: '2026-10-27T12:00:00', retryCount: 0 },
-  { id: 'w4', ref: 'WR-2026-0083', appId: 'a8', service: 'MSME/Udyam', version: 'v2.1', step: 'Portal Authentication', status: 'failed', started: '2026-10-27T16:00:00', lastProgress: '2026-10-27T18:00:00', retryCount: 1, checkpoint: 'CAPTCHA required' },
-];
-
-export const getWorkflowRun = (id: string) => workflowRuns.find(w => w.id === id)!;
-
 export type Payment = {
   id: string;
   ref: string;
@@ -601,16 +218,6 @@ export type Payment = {
   providerRef?: string;
 };
 
-export const payments: Payment[] = [
-  { id: 'p1', ref: 'PAY-2026-0042', customerId: 'c1', appId: 'a1', amount: 2500, currency: 'INR', method: 'UPI', status: 'paid', date: '2026-10-25T11:00:00', providerRef: 'UPI/8841203942' },
-  { id: 'p2', ref: 'PAY-2026-0045', customerId: 'c2', appId: 'a2', amount: 2500, currency: 'INR', method: 'Razorpay', status: 'pending', date: '2026-10-27T15:00:00' },
-  { id: 'p3', ref: 'PAY-2026-0048', customerId: 'c6', appId: 'a5', amount: 2500, currency: 'INR', method: 'Bank Transfer', status: 'paid', date: '2026-10-23T10:00:00', providerRef: 'BNK/7712093' },
-  { id: 'p4', ref: 'PAY-2026-0050', customerId: 'c5', appId: 'a8', amount: 2500, currency: 'INR', method: 'UPI', status: 'reconciliation_required', date: '2026-10-26T14:00:00', providerRef: 'UPI/8830912' },
-  { id: 'p5', ref: 'PAY-2026-0051', customerId: 'c3', appId: 'a3', amount: 2500, currency: 'INR', method: 'Razorpay', status: 'initiated', date: '2026-10-28T15:00:00' },
-];
-
-export const getPayment = (id: string) => payments.find(p => p.id === id)!;
-
 export type ApprovedSnapshot = {
   id: string;
   appId: string;
@@ -619,14 +226,6 @@ export type ApprovedSnapshot = {
   approvedAt: string;
   dataVersion: string;
 };
-
-export const approvedSnapshots: ApprovedSnapshot[] = [
-  { id: 's1', appId: 'a1', version: 'v3', approver: 'Ananya Iyer', approvedAt: '2026-10-27T12:00:00', dataVersion: 'rev-14' },
-  { id: 's2', appId: 'a1', version: 'v2', approver: 'Ananya Iyer', approvedAt: '2026-10-26T15:00:00', dataVersion: 'rev-11' },
-  { id: 's3', appId: 'a1', version: 'v1', approver: 'Ananya Iyer', approvedAt: '2026-10-25T10:00:00', dataVersion: 'rev-8' },
-];
-
-export const getSnapshotsByApp = (appId: string) => approvedSnapshots.filter(s => s.appId === appId);
 
 export type Notification = {
   id: string;
@@ -637,26 +236,6 @@ export type Notification = {
   category: string;
 };
 
-export const notifications: Notification[] = [
-  { id: 'n1', title: 'Review required', description: 'Application TX-2026-0142 is awaiting your review', time: '14 min ago', read: false, category: 'review' },
-  { id: 'n2', title: 'Workflow checkpoint', description: 'CAPTCHA checkpoint on TX-2026-0165 needs human action', time: '1 hr ago', read: false, category: 'workflow' },
-  { id: 'n3', title: 'Payment received', description: '₹2,500 payment confirmed for TX-2026-0160', time: '3 hr ago', read: true, category: 'payment' },
-  { id: 'n4', title: 'New WhatsApp enquiry', description: 'Pooja Bhatt sent a new message', time: '5 hr ago', read: true, category: 'message' },
-];
-
-// Udyam wizard steps
-export const udyamSteps = [
-  { id: 'business', label: 'Business Identity', description: 'Enterprise name and type' },
-  { id: 'person', label: 'Authorised Person', description: 'Proprietor / partner details' },
-  { id: 'contact', label: 'Contact Details', description: 'Phone, email and communication' },
-  { id: 'address', label: 'Address', description: 'Business premises address' },
-  { id: 'bank', label: 'Bank Information', description: 'Account and IFSC details' },
-  { id: 'activity', label: 'Activity & Classification', description: 'NIC code and business activity' },
-  { id: 'enterprise', label: 'Enterprise Information', description: 'Investment and employee count' },
-  { id: 'declarations', label: 'Declarations', description: 'Statutory declarations' },
-  { id: 'review', label: 'Review', description: 'Final review before submission' },
-];
-
 export type ServiceDef = {
   code: string;
   name: string;
@@ -665,6 +244,154 @@ export type ServiceDef = {
   capabilities: string[];
 };
 
+// Storage helper functions
+export function loadFromStorage<T>(key: string, fallback: T): T {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return fallback;
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveToStorage<T>(key: string, data: T): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(key, JSON.stringify(data));
+    }
+  } catch {
+    // Ignore storage quota errors in sandbox
+  }
+}
+
+import { crmApi, type BackendCustomer, type BackendLead } from '@/services/api/crm.service';
+import { applicationsApi, type BackendApplication } from '@/services/api/applications.service';
+
+// Current logged in user fallback so UI Shell and Profile don't crash
+export const currentUserId = 'e1';
+export const fallbackEmployee: Employee = {
+  id: 'e1',
+  name: 'Operations Lead',
+  email: 'operations@taxla.in',
+  role: 'Operations Lead',
+  initials: 'OL',
+  status: 'active',
+  assignedApps: 0,
+  openTasks: 0,
+  overdueTasks: 0,
+};
+
+// In-memory collections initialized to EMPTY arrays (persisted in PostgreSQL DB)
+export const employees: Employee[] = [fallbackEmployee];
+export const customers: Customer[] = [];
+export const leads: Lead[] = [];
+export const applications: Application[] = [];
+export const conversations: Conversation[] = [];
+export const messages: Message[] = [];
+export const documents: DocItem[] = [];
+export const extractedFields: ExtractedField[] = [];
+export const validationChecks: ValidationCheck[] = [];
+export const tasks: Task[] = [];
+export const activityEvents: ActivityEvent[] = [];
+export const workflowRuns: WorkflowRun[] = [];
+export const payments: Payment[] = [];
+export const approvedSnapshots: ApprovedSnapshot[] = [];
+export const notifications: Notification[] = [];
+
+// Clean up any stale localStorage from previous sessions
+if (typeof window !== 'undefined' && window.localStorage) {
+  ['taxla_customers', 'taxla_leads', 'taxla_applications'].forEach(k => window.localStorage.removeItem(k));
+}
+
+export function mapBackendCustomer(c: BackendCustomer): Customer {
+  return {
+    id: c.id,
+    name: c.display_name,
+    business: c.legal_name || '—',
+    phone: c.phone,
+    email: c.email || '',
+    city: c.city || '—',
+    status: c.status === 'active' ? 'active' : 'inactive',
+    assignedTo: 'e1',
+    appCount: 0,
+    lastActivity: c.created_at || new Date().toISOString(),
+  };
+}
+
+export function mapBackendLead(l: BackendLead): Lead {
+  return {
+    id: l.id,
+    name: l.name,
+    business: l.business || '—',
+    phone: l.phone,
+    email: l.email || '',
+    service: l.service_code === 'UDYAM_ASSISTANCE' ? 'MSME/Udyam' : l.service_code === 'GST_REGISTRATION' ? 'GST Registration' : l.service_code,
+    source: l.source || 'WhatsApp',
+    status: (l.status as LeadStatus) || 'new',
+    assignedTo: 'e1',
+    lastContact: l.created_at || 'Just now',
+    nextFollowUp: '',
+    updated: l.created_at || new Date().toISOString(),
+  };
+}
+
+export function mapBackendApplication(a: BackendApplication): Application {
+  const serviceDisplayName = a.service_name || (a.service_code === 'UDYAM_ASSISTANCE' ? 'MSME / Udyam Registration' : a.service_code === 'GST_REGISTRATION' ? 'GST Registration' : 'Statutory Filing');
+  return {
+    id: a.id,
+    ref: a.application_number,
+    customerId: a.customer_id,
+    service: serviceDisplayName,
+    stage: (a.stage as AppStage) || 'draft',
+    assignedTo: 'e1',
+    priority: (a.priority as 'low' | 'medium' | 'high') || 'medium',
+    paymentStatus: (a.payment_status as 'pending' | 'paid' | 'failed' | 'not_required') || 'pending',
+    updated: a.created_at || new Date().toISOString(),
+    created: a.created_at || new Date().toISOString(),
+    requirementsProgress: 0,
+    documentsComplete: false,
+    validationPassed: false,
+    collectionMethod: (a.collection_method as any) || 'document_first',
+    sourceChannel: (a.source_channel as any) || 'Direct',
+    extractedFieldsCount: 0,
+    reviewRequiredCount: 0,
+    missingFieldsCount: 0,
+    conflictCount: 0,
+    customerConfirmationStatus: 'unopened',
+  };
+}
+
+// Database synchronisation routine: pulls live rows from PostgreSQL
+export async function syncDatabaseState(): Promise<void> {
+  try {
+    const [dbCustomers, dbLeads, dbApps] = await Promise.allSettled([
+      crmApi.getCustomers(),
+      crmApi.getLeads(),
+      applicationsApi.getApplications(),
+    ]);
+
+    if (dbCustomers.status === 'fulfilled') {
+      customers.length = 0;
+      dbCustomers.value.forEach(c => customers.push(mapBackendCustomer(c)));
+    }
+    if (dbLeads.status === 'fulfilled') {
+      leads.length = 0;
+      dbLeads.value.forEach(l => leads.push(mapBackendLead(l)));
+    }
+    if (dbApps.status === 'fulfilled') {
+      applications.length = 0;
+      dbApps.value.forEach(a => applications.push(mapBackendApplication(a)));
+    }
+
+    broadcastUpdate('sync', { customersCount: customers.length, leadsCount: leads.length, appsCount: applications.length });
+  } catch (err) {
+    console.error('Failed to sync state from database:', err);
+  }
+}
+
+// Statutory service definitions
 export const services: ServiceDef[] = [
   {
     code: 'udyam',
@@ -689,4 +416,421 @@ export const services: ServiceDef[] = [
   },
 ];
 
-export const getService = (code: string) => services.find(s => s.code === code)!;
+export const udyamSteps = [
+  { id: 'business', label: 'Business Identity', description: 'Enterprise name and type' },
+  { id: 'person', label: 'Authorised Person', description: 'Proprietor / partner details' },
+  { id: 'contact', label: 'Contact Details', description: 'Phone, email and communication' },
+  { id: 'address', label: 'Address', description: 'Business premises address' },
+  { id: 'bank', label: 'Bank Information', description: 'Account and IFSC details' },
+  { id: 'activity', label: 'Activity & Classification', description: 'NIC code and business activity' },
+  { id: 'enterprise', label: 'Enterprise Information', description: 'Investment and employee count' },
+  { id: 'declarations', label: 'Declarations', description: 'Statutory declarations' },
+  { id: 'review', label: 'Review', description: 'Final review before submission' },
+];
+
+// Safe Getters
+export const getEmployee = (id?: string): Employee => {
+  if (!id) return fallbackEmployee;
+  return employees.find(e => e.id === id) || { ...fallbackEmployee, id };
+};
+
+export const getCustomer = (id?: string): Customer => {
+  if (!id) {
+    return {
+      id: '',
+      name: 'Unknown Customer',
+      business: '—',
+      phone: '—',
+      email: '',
+      city: '—',
+      status: 'active',
+      assignedTo: 'e1',
+      appCount: 0,
+      lastActivity: '',
+    };
+  }
+  return customers.find(c => c.id === id) || {
+    id,
+    name: 'Unknown Customer',
+    business: '—',
+    phone: '—',
+    email: '',
+    city: '—',
+    status: 'active',
+    assignedTo: 'e1',
+    appCount: 0,
+    lastActivity: '',
+  };
+};
+
+export const getLead = (id?: string): Lead | undefined => {
+  if (!id) return undefined;
+  return leads.find(l => l.id === id);
+};
+
+export const getApplication = (id?: string): Application | undefined => {
+  if (!id) return undefined;
+  return applications.find(a => a.id === id);
+};
+
+export const getConversation = (id?: string): Conversation | undefined => {
+  if (!id) return undefined;
+  return conversations.find(c => c.id === id);
+};
+
+export const getWorkflowRun = (id?: string): WorkflowRun | undefined => {
+  if (!id) return undefined;
+  return workflowRuns.find(w => w.id === id);
+};
+
+export const getPayment = (id?: string): Payment | undefined => {
+  if (!id) return undefined;
+  return payments.find(p => p.id === id);
+};
+
+export const getService = (code?: string): ServiceDef | undefined => {
+  if (!code) return undefined;
+  return services.find(s => s.code === code);
+};
+
+export const getDocumentsByApp = (appId: string): DocItem[] => documents.filter(d => d.appId === appId);
+export const getExtractedFieldsByDoc = (docId: string): ExtractedField[] => extractedFields.filter(f => f.docId === docId);
+export const getValidationChecks = (appId: string): ValidationCheck[] => validationChecks.filter(v => v.appId === appId);
+export const getTasksByAssignee = (empId: string): Task[] => tasks.filter(t => t.assignee === empId);
+export const getActivityByApp = (appId: string): ActivityEvent[] => activityEvents.filter(e => e.appId === appId);
+export const getSnapshotsByApp = (appId: string): ApprovedSnapshot[] => approvedSnapshots.filter(s => s.appId === appId);
+
+// Broadcast update helper
+function broadcastUpdate(type: string, item: any) {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('taxla-data-updated', { detail: { type, item } }));
+  }
+}
+
+// Dynamic Creation Helpers with PostgreSQL Database Persistence
+export async function addCustomerAsync(data: Partial<Customer> & { name: string }): Promise<Customer> {
+  try {
+    const res = await crmApi.createCustomer({
+      display_name: data.name,
+      legal_name: data.business && data.business !== '—' ? data.business : undefined,
+      phone: data.phone && data.phone !== '—' ? data.phone : '+919800000000',
+      email: data.email || undefined,
+      city: data.city && data.city !== '—' ? data.city : undefined,
+      status: data.status || 'active',
+    });
+    const newCustomer = mapBackendCustomer(res);
+    customers.unshift(newCustomer);
+    broadcastUpdate('customer', newCustomer);
+    return newCustomer;
+  } catch (err) {
+    console.error('Failed to create customer in DB, falling back to local:', err);
+    return addCustomer(data);
+  }
+}
+
+export function addCustomer(data: Partial<Customer> & { name: string }): Customer {
+  const newCustomer: Customer = {
+    id: `c-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    name: data.name,
+    business: data.business || '',
+    phone: data.phone || '',
+    email: data.email || '',
+    city: data.city || '',
+    status: data.status || 'active',
+    assignedTo: data.assignedTo || 'e1',
+    appCount: 0,
+    lastActivity: new Date().toISOString(),
+  };
+  customers.unshift(newCustomer);
+  // Persist asynchronously to DB in background
+  crmApi.createCustomer({
+    display_name: data.name,
+    legal_name: data.business && data.business !== '—' ? data.business : undefined,
+    phone: data.phone && data.phone !== '—' ? data.phone : '+919800000000',
+    email: data.email || undefined,
+    city: data.city && data.city !== '—' ? data.city : undefined,
+  }).then(saved => {
+    newCustomer.id = saved.id;
+    broadcastUpdate('customer', newCustomer);
+  }).catch(e => console.warn('Background customer DB save failed:', e));
+
+  broadcastUpdate('customer', newCustomer);
+  return newCustomer;
+}
+
+export async function addLeadAsync(data: Partial<Lead> & { name: string }): Promise<Lead> {
+  try {
+    const serviceCode = data.service?.toLowerCase().includes('gst') ? 'GST_REGISTRATION' : 'UDYAM_ASSISTANCE';
+    const res = await crmApi.createLead({
+      name: data.name,
+      business_name: data.business && data.business !== '—' ? data.business : undefined,
+      phone: data.phone && data.phone !== '—' ? data.phone : '+919800000000',
+      email: data.email || undefined,
+      service_code: serviceCode,
+      source: data.source || 'WhatsApp',
+      status: data.status || 'new',
+    });
+    const newLead = mapBackendLead(res);
+    leads.unshift(newLead);
+    broadcastUpdate('lead', newLead);
+    return newLead;
+  } catch (err) {
+    console.error('Failed to create lead in DB, falling back to local:', err);
+    return addLead(data);
+  }
+}
+
+export function addLead(data: Partial<Lead> & { name: string }): Lead {
+  const newLead: Lead = {
+    id: `l-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    name: data.name,
+    business: data.business || '',
+    phone: data.phone || '',
+    email: data.email || '',
+    service: data.service || 'MSME/Udyam',
+    source: data.source || 'Direct',
+    status: data.status || 'new',
+    assignedTo: data.assignedTo || 'e1',
+    lastContact: data.lastContact || new Date().toISOString(),
+    nextFollowUp: data.nextFollowUp || '',
+    updated: new Date().toISOString(),
+    customerId: data.customerId,
+  };
+  leads.unshift(newLead);
+
+  // Persist asynchronously to DB in background
+  const serviceCode = data.service?.toLowerCase().includes('gst') ? 'GST_REGISTRATION' : 'UDYAM_ASSISTANCE';
+  crmApi.createLead({
+    name: data.name,
+    business_name: data.business && data.business !== '—' ? data.business : undefined,
+    phone: data.phone && data.phone !== '—' ? data.phone : '+919800000000',
+    email: data.email || undefined,
+    service_code: serviceCode,
+    source: data.source || 'Direct',
+  }).then(saved => {
+    newLead.id = saved.id;
+    broadcastUpdate('lead', newLead);
+  }).catch(e => console.warn('Background lead DB save failed:', e));
+
+  addActivityEvent({
+    actor: 'Staff',
+    actorType: 'employee',
+    action: 'Lead Created',
+    detail: `Lead created for ${newLead.name} (${newLead.service})`,
+  });
+  broadcastUpdate('lead', newLead);
+  return newLead;
+}
+
+export async function addApplicationAsync(data: Partial<Application> & { service: string }): Promise<Application> {
+  try {
+    const serviceCode = data.service?.toLowerCase().includes('gst') ? 'GST_REGISTRATION' : 'UDYAM_ASSISTANCE';
+    const customer = customers.find(c => c.id === data.customerId);
+    const res = await applicationsApi.createApplication({
+      customer_id: data.customerId && data.customerId.includes('-') && data.customerId.length > 20 ? data.customerId : undefined,
+      customer_name: customer?.name || 'Direct Client',
+      customer_phone: customer?.phone || '+919800000000',
+      service_code: serviceCode,
+      priority: data.priority || 'medium',
+      stage: data.stage || 'draft',
+      collection_method: data.collectionMethod || 'document_first',
+      source_channel: data.sourceChannel || 'Direct',
+    });
+    const newApp = mapBackendApplication(res);
+    applications.unshift(newApp);
+
+    if (customer) {
+      customer.appCount = (customer.appCount || 0) + 1;
+      customer.lastActivity = new Date().toISOString();
+    }
+
+    addActivityEvent({
+      appId: newApp.id,
+      actor: 'Staff',
+      actorType: 'employee',
+      action: 'Application Initiated',
+      detail: `Statutory application ${newApp.ref} created`,
+    });
+    broadcastUpdate('application', newApp);
+    return newApp;
+  } catch (err) {
+    console.error('Failed to create application in DB, falling back to local:', err);
+    return addApplication(data);
+  }
+}
+
+export function addApplication(data: Partial<Application> & { service: string }): Application {
+  const year = new Date().getFullYear();
+  const randomRefNum = String(Math.floor(1000 + Math.random() * 9000));
+  const newApp: Application = {
+    id: `a-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    ref: `TX-${year}-${randomRefNum}`,
+    customerId: data.customerId || '',
+    service: data.service,
+    stage: data.stage || 'draft',
+    assignedTo: data.assignedTo || 'e1',
+    priority: data.priority || 'medium',
+    paymentStatus: data.paymentStatus || 'pending',
+    updated: new Date().toISOString(),
+    created: new Date().toISOString(),
+    requirementsProgress: data.requirementsProgress || 0,
+    documentsComplete: data.documentsComplete || false,
+    validationPassed: data.validationPassed || false,
+    collectionMethod: data.collectionMethod || 'hybrid',
+    sourceChannel: data.sourceChannel || 'Direct',
+    extractedFieldsCount: data.extractedFieldsCount || 0,
+    reviewRequiredCount: data.reviewRequiredCount || 0,
+    missingFieldsCount: data.missingFieldsCount || 0,
+    conflictCount: data.conflictCount || 0,
+    customerConfirmationStatus: data.customerConfirmationStatus || 'unopened',
+    conversationId: data.conversationId,
+  };
+
+  const customer = customers.find(c => c.id === newApp.customerId);
+  if (customer) {
+    customer.appCount = (customer.appCount || 0) + 1;
+    customer.lastActivity = new Date().toISOString();
+  }
+
+  applications.unshift(newApp);
+
+  // Persist asynchronously to DB in background
+  const serviceCode = data.service?.toLowerCase().includes('gst') ? 'GST_REGISTRATION' : 'UDYAM_ASSISTANCE';
+  applicationsApi.createApplication({
+    customer_id: data.customerId && data.customerId.includes('-') && data.customerId.length > 20 ? data.customerId : undefined,
+    customer_name: customer?.name || 'Direct Client',
+    customer_phone: customer?.phone || '+919800000000',
+    service_code: serviceCode,
+    priority: data.priority || 'medium',
+    stage: data.stage || 'draft',
+    collection_method: data.collectionMethod || 'document_first',
+    source_channel: data.sourceChannel || 'Direct',
+  }).then(saved => {
+    newApp.id = saved.id;
+    newApp.ref = saved.application_number;
+    broadcastUpdate('application', newApp);
+  }).catch(e => console.warn('Background application DB save failed:', e));
+
+  addActivityEvent({
+    appId: newApp.id,
+    actor: 'Staff',
+    actorType: 'employee',
+    action: 'Application Initiated',
+    detail: `Statutory application ${newApp.ref} created`,
+  });
+  broadcastUpdate('application', newApp);
+  return newApp;
+}
+
+export function addDocument(data: Partial<DocItem> & { name: string }): DocItem {
+  const newDoc: DocItem = {
+    id: `d-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    appId: data.appId || '',
+    name: data.name,
+    category: data.category || 'Identity Proof',
+    status: data.status || 'uploaded',
+    uploaded: new Date().toISOString(),
+    type: data.type || 'PDF',
+  };
+  documents.unshift(newDoc);
+  saveToStorage('taxla_documents', documents);
+  broadcastUpdate('document', newDoc);
+  return newDoc;
+}
+
+export function addTask(data: Partial<Task> & { title: string }): Task {
+  const newTask: Task = {
+    id: `t-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    title: data.title,
+    appId: data.appId,
+    customerId: data.customerId,
+    leadId: data.leadId,
+    assignee: data.assignee || 'e1',
+    priority: data.priority || 'medium',
+    due: data.due || new Date().toISOString(),
+    status: data.status || 'open',
+    updated: new Date().toISOString(),
+  };
+  tasks.unshift(newTask);
+  saveToStorage('taxla_tasks', tasks);
+  broadcastUpdate('task', newTask);
+  return newTask;
+}
+
+export function addPayment(data: Partial<Payment>): Payment {
+  const newPayment: Payment = {
+    id: `p-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    ref: `PAY-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+    customerId: data.customerId || '',
+    appId: data.appId || '',
+    amount: data.amount || 2500,
+    currency: data.currency || 'INR',
+    method: data.method || 'UPI',
+    status: data.status || 'paid',
+    date: new Date().toISOString(),
+    providerRef: data.providerRef,
+  };
+  payments.unshift(newPayment);
+  saveToStorage('taxla_payments', payments);
+  broadcastUpdate('payment', newPayment);
+  return newPayment;
+}
+
+export function addActivityEvent(data: Partial<ActivityEvent> & { action: string }): ActivityEvent {
+  const newEv: ActivityEvent = {
+    id: `ev-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    appId: data.appId,
+    actor: data.actor || 'System',
+    actorType: data.actorType || 'system',
+    action: data.action,
+    detail: data.detail || '',
+    time: new Date().toISOString(),
+  };
+  activityEvents.unshift(newEv);
+  saveToStorage('taxla_activity_events', activityEvents);
+  broadcastUpdate('activity', newEv);
+  return newEv;
+}
+
+export function addNotification(data: Partial<Notification> & { title: string }): Notification {
+  const newNotif: Notification = {
+    id: `n-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    title: data.title,
+    description: data.description || '',
+    time: 'Just now',
+    read: false,
+    category: data.category || 'general',
+  };
+  notifications.unshift(newNotif);
+  saveToStorage('taxla_notifications', notifications);
+  broadcastUpdate('notification', newNotif);
+  return newNotif;
+}
+
+export function clearAllData(): void {
+  customers.length = 0;
+  leads.length = 0;
+  applications.length = 0;
+  documents.length = 0;
+  extractedFields.length = 0;
+  validationChecks.length = 0;
+  tasks.length = 0;
+  activityEvents.length = 0;
+  workflowRuns.length = 0;
+  payments.length = 0;
+  approvedSnapshots.length = 0;
+  notifications.length = 0;
+  conversations.length = 0;
+  messages.length = 0;
+
+  if (typeof window !== 'undefined' && window.localStorage) {
+    [
+      'taxla_customers', 'taxla_leads', 'taxla_applications', 'taxla_documents',
+      'taxla_extracted_fields', 'taxla_validation_checks', 'taxla_tasks',
+      'taxla_activity_events', 'taxla_workflow_runs', 'taxla_payments',
+      'taxla_approved_snapshots', 'taxla_notifications', 'taxla_conversations',
+      'taxla_messages'
+    ].forEach(k => window.localStorage.removeItem(k));
+  }
+  broadcastUpdate('reset', null);
+}

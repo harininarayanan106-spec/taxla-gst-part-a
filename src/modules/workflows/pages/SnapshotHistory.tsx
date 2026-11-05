@@ -1,16 +1,42 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FileCheck, GitCompare } from 'lucide-react';
 import { Card, Badge, Button, PageHeader } from '../../../components/ui';
-import { useState } from 'react';
-import { getSnapshotsByApp, getApplication, type ApprovedSnapshot } from '../../../data/mockData';
+import { EmptyState } from '../../../components/feedback/EmptyState';
+import { applications, getSnapshotsByApp, type ApprovedSnapshot } from '../../../data/mockData';
 
 export function SnapshotHistory() {
-  const app = getApplication('a1');
-  const snapshots = getSnapshotsByApp(app.id);
+  const navigate = useNavigate();
+  const app = applications[0];
+  const snapshots = app ? getSnapshotsByApp(app.id) : [];
   const [selected, setSelected] = useState<ApprovedSnapshot | undefined>(snapshots[0]);
+
+  if (!app || snapshots.length === 0) {
+    return (
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Applications', to: '/applications' }, { label: 'Snapshots' }]}
+          title="Approved Snapshot History"
+          subtitle="Immutable approved data versions for execution and audit."
+        />
+        <EmptyState
+          icon={<FileCheck size={48} />}
+          title="No Approved Snapshots"
+          description="Snapshots are created upon formal review approval of an application before execution."
+          action={<Button variant="primary" onClick={() => navigate('/applications')}>Go to Applications</Button>}
+        />
+      </div>
+    );
+  }
 
   return (
     <div>
-      <PageHeader breadcrumbs={[{ label: 'Applications', to: '/applications' }, { label: app.ref, to: `/applications/${app.id}` }, { label: 'Snapshots' }]} title="Approved Snapshot History" subtitle="Immutable approved data versions for execution and audit." actions={<Button variant="secondary" icon={<GitCompare size={16} />}>Compare Versions</Button>} />
+      <PageHeader
+        breadcrumbs={[{ label: 'Applications', to: '/applications' }, { label: app.ref, to: `/applications/${app.id}` }, { label: 'Snapshots' }]}
+        title="Approved Snapshot History"
+        subtitle="Immutable approved data versions for execution and audit."
+        actions={<Button variant="secondary" icon={<GitCompare size={16} />}>Compare Versions</Button>}
+      />
 
       <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 24 }}>
         <Card pad={false}>
@@ -35,16 +61,8 @@ export function SnapshotHistory() {
             <Badge variant="neutral" size="sm">{selected?.dataVersion}</Badge>
             <Badge variant="neutral" size="sm">Approved by {selected?.approver}</Badge>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            {Object.entries({ 'Enterprise Name': 'Patel Fabrications', 'Type': 'Proprietorship', 'Authorised Person': 'Suresh Kumar Patel', 'Aadhaar': 'XXXX-XXXX-7842', 'PAN': 'ABCPP1234K', 'Address': 'Ahmedabad, Gujarat', 'Bank Account': '30294857120', 'IFSC': 'SBIN0001432', 'NIC Code': '28112', 'Category': 'Micro' }).map(([k, v]) => (
-              <div key={k} style={{ padding: 10, border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{k}</div>
-                <div style={{ fontSize: 13, fontWeight: 500 }}>{v}</div>
-              </div>
-            ))}
-          </div>
-          <div style={{ marginTop: 16, padding: 12, background: 'var(--info-bg)', border: '1px solid var(--info-border)', borderRadius: 'var(--radius-md)', fontSize: 12, color: 'var(--info)' }}>
-            A newer draft (rev-15) differs from this approved version. Material changes require revalidation and reapproval before execution.
+          <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13, border: '1px dashed var(--border)', borderRadius: 'var(--radius-md)' }}>
+            Snapshot data matches approved application {app.ref}.
           </div>
         </Card>
       </div>

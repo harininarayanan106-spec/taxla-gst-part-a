@@ -39,9 +39,11 @@ export function EmployeeAssignmentRules() {
     const eligible = rules
       .filter(r => r.canReceiveUdyam && r.availability !== 'offline')
       .map(r => {
-        const emp = employees.find(e => e.id === r.empId)!;
-        return { ...r, emp, currentLoad: emp.assignedApps };
-      });
+        const emp = employees.find(e => e.id === r.empId);
+        if (!emp) return null;
+        return { ...r, emp, currentLoad: emp.assignedApps || 0 };
+      })
+      .filter(Boolean) as { empId: string; canReceiveUdyam: boolean; canReceiveGst: boolean; maxActiveCapacity: number; availability: 'online' | 'busy' | 'offline'; emp: typeof employees[0]; currentLoad: number }[];
 
     if (eligible.length === 0) return null;
     eligible.sort((a, b) => a.currentLoad - b.currentLoad);
@@ -141,7 +143,14 @@ export function EmployeeAssignmentRules() {
               </tr>
             </thead>
             <tbody>
-              {employees.map(emp => {
+              {employees.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)' }}>
+                    No officers configured in system.
+                  </td>
+                </tr>
+              ) : (
+                employees.map(emp => {
                 const rule = rules.find(r => r.empId === emp.id) || {
                   empId: emp.id,
                   canReceiveUdyam: true,
@@ -190,7 +199,7 @@ export function EmployeeAssignmentRules() {
                     </td>
                   </tr>
                 );
-              })}
+              }))}
             </tbody>
           </table>
         </Card>
@@ -244,8 +253,15 @@ export function EmployeeAssignmentRules() {
             onChange={e => setFallbackEmp(e.target.value)}
             style={{ width: '100%', fontSize: 12 }}
           >
-            <option value="e1">Escalate to Priya Sharma (Operations Lead)</option>
-            <option value="e2">Escalate to Rahul Verma (Senior Associate)</option>
+            {employees.length === 0 ? (
+              <option value="">No Officers Configured</option>
+            ) : (
+              employees.map(e => (
+                <option key={e.id} value={e.id}>
+                  Escalate to {e.name} ({e.role})
+                </option>
+              ))
+            )}
           </select>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8 }}>
             Application will be flagged as <code>Priority: Urgent Queue</code> in Review Queue.

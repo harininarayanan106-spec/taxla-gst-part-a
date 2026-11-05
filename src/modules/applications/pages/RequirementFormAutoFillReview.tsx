@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, AlertCircle, ArrowLeft, Eye,
-  GitCompare, CheckCircle2, Save, Play, Smartphone, Check
+  GitCompare, CheckCircle2, Save, Play, Smartphone, Check, FileText
 } from 'lucide-react';
 import { PageHeader, Card, Button, Badge, ProgressBar } from '@/components';
+import { EmptyState } from '@/components/feedback/EmptyState';
 import { canonicalFieldsAppA3, type CanonicalRequirementField } from '@/data/automationMockData';
 import { getApplication, getCustomer, getEmployee } from '@/data/mockData';
 import { FieldSourceComparisonDrawer } from './FieldSourceComparisonDrawer';
@@ -12,7 +13,25 @@ import { FieldSourceComparisonDrawer } from './FieldSourceComparisonDrawer';
 export function RequirementFormAutoFillReview() {
   const { applicationId } = useParams();
   const navigate = useNavigate();
-  const app = getApplication(applicationId || 'a3');
+  const app = getApplication(applicationId);
+
+  if (!app) {
+    return (
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Applications', to: '/applications' }, { label: 'Auto-Fill Review' }]}
+          title="Auto-Fill Review"
+        />
+        <EmptyState
+          icon={<FileText size={48} />}
+          title="Application Not Found"
+          description="The requested application could not be found."
+          action={<Button variant="primary" onClick={() => navigate('/applications')}>Back to Applications</Button>}
+        />
+      </div>
+    );
+  }
+
   const customer = getCustomer(app.customerId);
   const emp = getEmployee(app.assignedTo);
 
@@ -187,6 +206,18 @@ export function RequirementFormAutoFillReview() {
               Missing ({missingFields})
             </button>
           </div>
+
+          {sections.length === 0 && (
+            <Card style={{ padding: '48px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>
+              <FileText size={36} style={{ margin: '0 auto 8px', color: 'var(--text-muted)' }} />
+              <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-primary)', marginBottom: 4 }}>
+                No Auto-Fill Fields Extracted Yet
+              </div>
+              <p style={{ fontSize: 13 }}>
+                Fields will appear here automatically when customer documents are processed via WhatsApp or uploaded.
+              </p>
+            </Card>
+          )}
 
           {sections.map(sectionTitle => {
             const sectionFields = filteredFields.filter(f => f.section === sectionTitle);

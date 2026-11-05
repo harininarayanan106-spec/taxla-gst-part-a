@@ -1,17 +1,39 @@
 import { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Phone, Mail, Building2, MapPin, Plus, MessageSquare, Smartphone, ShieldCheck, FileText } from 'lucide-react';
+import { Phone, Mail, Building2, MapPin, Plus, MessageSquare, Smartphone, ShieldCheck, FileText, Users } from 'lucide-react';
 import { Card, Badge, Button, Avatar, PageHeader, TableContainer } from '../../../components/ui';
-import { getCustomer, getEmployee, applications, stageLabels } from '../../../data/mockData';
+import { EmptyState } from '../../../components/feedback/EmptyState';
+import { customers, getEmployee, applications, stageLabels, documents, messages, conversations } from '../../../data/mockData';
 import { ENABLE_WHATSAPP, ENABLE_PROCESSING_QUEUE } from '../../../config/features';
 
 export function CustomerProfile() {
   const { customerId } = useParams();
   const navigate = useNavigate();
-  const customer = getCustomer(customerId || 'c3');
+  const customer = customers.find(c => c.id === customerId);
+
+  if (!customer) {
+    return (
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Customers', to: '/customers' }, { label: 'Customer Profile' }]}
+          title="Customer Profile"
+        />
+        <EmptyState
+          icon={<Users size={48} />}
+          title="Customer Not Found"
+          description="The requested customer record does not exist or has been removed."
+          action={<Button variant="primary" onClick={() => navigate('/customers')}>Back to Customers</Button>}
+        />
+      </div>
+    );
+  }
+
   const emp = getEmployee(customer.assignedTo);
   const [tab, setTab] = useState('overview');
   const custApps = applications.filter(a => a.customerId === customer.id);
+  const conv = conversations.find(c => c.customerId === customer.id || c.name === customer.name);
+  const custAppIds = new Set(custApps.map(a => a.id));
+  const custDocs = documents.filter(d => custAppIds.has(d.appId));
 
   return (
     <div>
@@ -143,21 +165,24 @@ export function CustomerProfile() {
                 )}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                {[
-                  { sender: 'Arjun Mehta', text: 'Sharing our electricity bill for the Hinjewadi plant.', time: '2026-10-28 14:26', isDoc: true },
-                  { sender: 'Priya Sharma (AINCURU)', text: 'Thank you Arjun! 4 documents received. Our OCR pipeline is extracting details now.', time: '2026-10-28 14:27' },
-                  { sender: 'TAXLA Automation Bot', text: 'Requirement form link sent with prompt for WhatsApp document drop.', time: '2026-10-28 14:15' },
-                  { sender: 'TAXLA Bot', text: 'MSME Qualification completed successfully.', time: '2026-10-28 14:14' },
-                ].map((msg, idx) => (
-                  <div key={idx} style={{ padding: '12px 18px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 10 }}>
-                    <Smartphone size={16} style={{ color: '#218653', marginTop: 2, flexShrink: 0 }} />
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600 }}>{msg.sender}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{msg.text}</div>
-                    </div>
-                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{msg.time}</span>
+                {messages.filter(m => m.conversationId === customer.id || (conv && m.conversationId === conv.id)).length === 0 ? (
+                  <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+                    No WhatsApp messages recorded for this customer yet.
                   </div>
-                ))}
+                ) : (
+                  messages
+                    .filter(m => m.conversationId === customer.id || (conv && m.conversationId === conv.id))
+                    .map((msg, idx) => (
+                      <div key={idx} style={{ padding: '12px 18px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 10 }}>
+                        <Smartphone size={16} style={{ color: '#218653', marginTop: 2, flexShrink: 0 }} />
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontSize: 13, fontWeight: 600 }}>{msg.senderName}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{msg.text}</div>
+                        </div>
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{msg.time}</span>
+                      </div>
+                    ))
+                )}
               </div>
             </Card>
           )}
@@ -169,19 +194,25 @@ export function CustomerProfile() {
               </div>
               <div style={{ padding: 16 }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {['MehtaTech_Aadhaar_Card.pdf', 'PAN_Card_Enterprise.pdf', 'HDFC_Bank_Cancelled_Cheque.pdf', 'Electricity_Bill_Factory.pdf'].map((docName, i) => (
-                    <div key={i} style={{ padding: 10, background: 'var(--surface-1)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <FileText size={16} style={{ color: 'var(--orange-deep)' }} />
-                        <span style={{ fontSize: 13, fontWeight: 500 }}>{docName}</span>
-                      </div>
-                      {ENABLE_PROCESSING_QUEUE && (
-                        <Button variant="ghost" size="sm" onClick={() => navigate('/documents/queue')}>
-                          Inspect in Queue
-                        </Button>
-                      )}
+                  {custDocs.length === 0 ? (
+                    <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+                      No documents uploaded for this customer yet.
                     </div>
-                  ))}
+                  ) : (
+                    custDocs.map((doc, i) => (
+                      <div key={i} style={{ padding: 10, background: 'var(--surface-1)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <FileText size={16} style={{ color: 'var(--orange-deep)' }} />
+                          <span style={{ fontSize: 13, fontWeight: 500 }}>{doc.name}</span>
+                        </div>
+                        {ENABLE_PROCESSING_QUEUE && (
+                          <Button variant="ghost" size="sm" onClick={() => navigate('/documents/queue')}>
+                            Inspect in Queue
+                          </Button>
+                        )}
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             </Card>
@@ -190,7 +221,7 @@ export function CustomerProfile() {
           {tab === 'activity' && (
             <Card pad>
               <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                Client created from WhatsApp enquiry on 2026-10-26. Active application TX-2026-0155 in progress.
+                Customer profile updated on {customer.lastActivity || 'recent'}. {custApps.length > 0 ? `${custApps.length} active application(s) linked.` : 'No applications linked yet.'}
               </div>
             </Card>
           )}

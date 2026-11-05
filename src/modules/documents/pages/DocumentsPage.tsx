@@ -39,13 +39,13 @@ export function DocumentsPage() {
           <tbody>
             {filtered.map(d => {
               const app = getApplication(d.appId);
-              const cust = getCustomer(app.customerId);
+              const cust = getCustomer(app?.customerId);
               return (
                 <tr key={d.id}>
                   <td><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><FileText size={14} style={{ color: 'var(--text-muted)' }} />{d.name || '—'}</div></td>
                   <td>{d.category}</td>
-                  <td><Link to={`/customers/${cust.id}`} style={{ color: 'var(--orange-deep)' }}>{cust.name}</Link></td>
-                  <td><Link to={`/applications/${app.id}`} style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{app.ref}</Link></td>
+                  <td>{cust.id ? <Link to={`/customers/${cust.id}`} style={{ color: 'var(--orange-deep)' }}>{cust.name}</Link> : cust.name}</td>
+                  <td>{app ? <Link to={`/applications/${app.id}`} style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{app.ref}</Link> : '—'}</td>
                   <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{d.uploaded ? d.uploaded.slice(0, 10) : '—'}</td>
                   <td><Badge variant={statusMap[d.status]} size="sm">{d.status.replace(/_/g, ' ')}</Badge></td>
                   <td>{d.name && <Button variant="ghost" size="sm" icon={<Eye size={14} />}>Review</Button>}</td>

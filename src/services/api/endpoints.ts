@@ -7,6 +7,10 @@ export const ENDPOINTS = {
     LOGOUT: '/auth/logout',
     ME: '/auth/me',
   },
+  DASHBOARD: {
+    METRICS: '/dashboard/metrics',
+  },
+  SERVICES: '/services',
   MSME: {
     BASE: '/msme',
     READINESS: '/msme/readiness',
@@ -24,6 +28,7 @@ export const ENDPOINTS = {
   },
   APPLICATIONS: {
     BASE: '/applications',
+    BY_ID: (id: string) => `/applications/${id}`,
     REQUIREMENTS: (id: string) => `/applications/${id}/requirements`,
   },
   DOCUMENTS: {
@@ -32,4 +37,3 @@ export const ENDPOINTS = {
     OCR: '/documents/ocr',
   },
 } as const;
-

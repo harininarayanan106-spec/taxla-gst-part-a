@@ -143,12 +143,8 @@ export function AppRouter({ layout: Layout }: { layout: ComponentType<{ children
         <Route path="/review" element={<ReviewQueue />} />
         <Route path="/review/approval" element={<ReviewApproval />} />
 
-        <Route path="/services" element={<ServicesPage />} />
-        {ENABLE_MSME_UDYAM ? (
-          <Route path="/services/udyam" element={<ServiceUdyam />} />
-        ) : (
-          <Route path="/services/udyam" element={<Navigate to="/services" replace />} />
-        )}
+        <Route path="/services" element={<Navigate to="/services/udyam" replace />} />
+        <Route path="/services/udyam" element={<ServiceUdyam />} />
         <Route path="/services/gst" element={<ServiceGst />} />
         {ENABLE_FIELD_MAPPING ? (
           <Route path="/services/field-mapping" element={<FieldMappingConfig />} />

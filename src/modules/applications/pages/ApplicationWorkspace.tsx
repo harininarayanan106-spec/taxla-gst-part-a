@@ -6,6 +6,7 @@ import {
   Sparkles, AlertTriangle, Send
 } from 'lucide-react';
 import { Card, Badge, Avatar, Button, ProgressBar, PageHeader } from '../../../components/ui';
+import { EmptyState } from '../../../components/feedback/EmptyState';
 import { ENABLE_WHATSAPP, ENABLE_PROCESSING_QUEUE } from '../../../config/features';
 import {
   getApplication, getCustomer, getEmployee, getLead, stageLabels,
@@ -18,7 +19,25 @@ export function ApplicationWorkspace() {
   const navigate = useNavigate();
   const [tab, setTab] = useState('overview');
 
-  const app = getApplication(applicationId || 'a3');
+  const app = getApplication(applicationId);
+
+  if (!app) {
+    return (
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Applications', to: '/applications' }, { label: 'Workspace' }]}
+          title="Application Workspace"
+        />
+        <EmptyState
+          icon={<FileText size={48} />}
+          title="Application Not Found"
+          description="The requested statutory application could not be found or has not been created yet."
+          action={<Button variant="primary" onClick={() => navigate('/applications')}>Back to Applications</Button>}
+        />
+      </div>
+    );
+  }
+
   const customer = getCustomer(app.customerId);
   const emp = getEmployee(app.assignedTo);
   const lead = app.leadId ? getLead(app.leadId) : null;
@@ -293,7 +312,7 @@ function InfoItem({ label, value }: { label: string; value: string }) {
   );
 }
 
-function OverviewTab({ app, emp, docs, validations, navigate }: any) {
+function OverviewTab({ app, emp, customer, docs, validations, navigate }: any) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 20 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -401,32 +420,18 @@ function OverviewTab({ app, emp, docs, validations, navigate }: any) {
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {[
               {
-                actor: 'System DocIntel',
-                action: 'OCR Extraction Completed',
-                detail: '4 documents parsed; 14 fields populated into Requirement Form.',
-                time: '2 hours ago',
-                icon: <Sparkles size={14} style={{ color: 'var(--orange-deep)' }} />,
-              },
-              {
-                actor: 'Arjun Mehta',
-                action: 'Documents Sent via WhatsApp',
-                detail: 'Aadhaar, PAN, Cheque and Electricity Bill received over WhatsApp.',
-                time: '2 hours ago',
-                icon: <Smartphone size={14} style={{ color: 'var(--success)' }} />,
-              },
-              {
-                actor: 'TAXLA Bot',
-                action: 'Requirement Link Dispatched',
-                detail: 'Sent personalized form token & prompt to drop files on WhatsApp.',
-                time: '3 hours ago',
-                icon: <Send size={14} style={{ color: 'var(--info)' }} />,
-              },
-              {
-                actor: 'CRM Engine',
-                action: 'Application Auto-Created',
-                detail: 'Created TX-2026-0155 after customer passed MSME qualification.',
-                time: '3 hours ago',
+                actor: 'System Engine',
+                action: 'Application Initiated',
+                detail: `Application ${app.ref} initialized for ${customer ? customer.name : 'Applicant'}.`,
+                time: app.created || 'Recent',
                 icon: <CheckCircle2 size={14} style={{ color: 'var(--success)' }} />,
+              },
+              {
+                actor: 'Document Pipeline',
+                action: 'Intake Channel Ready',
+                detail: 'Requirement submission and document extraction ready for processing.',
+                time: 'Recent',
+                icon: <Sparkles size={14} style={{ color: 'var(--orange-deep)' }} />,
               },
             ].map((ev, i) => (
               <div

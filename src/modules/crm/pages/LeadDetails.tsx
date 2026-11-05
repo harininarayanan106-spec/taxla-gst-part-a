@@ -2,19 +2,38 @@ import { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   Phone, Mail, Building2, MessageSquare,
-  Smartphone, CheckCircle2, FolderKanban
+  Smartphone, CheckCircle2, FolderKanban, Users
 } from 'lucide-react';
 import { Card, Badge, Button, Avatar, PageHeader } from '../../../components/ui';
-import { leads, getEmployee, getCustomer, getApplication } from '../../../data/mockData';
+import { EmptyState } from '../../../components/feedback/EmptyState';
+import { leads, applications, getEmployee, getCustomer } from '../../../data/mockData';
 import { ENABLE_WHATSAPP } from '../../../config/features';
 
 export function LeadDetails() {
   const { leadId } = useParams();
   const navigate = useNavigate();
-  const lead = leads.find(l => l.id === leadId) || leads[0];
+  const lead = leads.find(l => l.id === leadId);
+
+  if (!lead) {
+    return (
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Leads', to: '/leads' }, { label: 'Lead Details' }]}
+          title="Lead Details"
+        />
+        <EmptyState
+          icon={<Users size={48} />}
+          title="Lead Not Found"
+          description="The requested lead enquiry could not be found or has been removed."
+          action={<Button variant="primary" onClick={() => navigate('/leads')}>Back to Leads</Button>}
+        />
+      </div>
+    );
+  }
+
   const emp = getEmployee(lead.assignedTo);
   const linkedCustomer = lead.customerId ? getCustomer(lead.customerId) : null;
-  const linkedApp = getApplication('a3'); // TX-2026-0155 for Rajesh Gupta / Pooja Bhatt
+  const linkedApp = lead.customerId ? applications.find(a => a.customerId === lead.customerId) : null;
   const [tab, setTab] = useState('overview');
 
   return (
@@ -83,24 +102,26 @@ export function LeadDetails() {
               </Card>
 
               {/* Connected Application Card */}
-              <Card style={{ borderLeft: '3px solid var(--orange)', background: 'var(--orange-tint)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--orange-deep)', textTransform: 'uppercase' }}>
-                      Auto-Created Statutory Case
+              {linkedApp && (
+                <Card style={{ borderLeft: '3px solid var(--orange)', background: 'var(--orange-tint)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--orange-deep)', textTransform: 'uppercase' }}>
+                        Auto-Created Statutory Case
+                      </div>
+                      <h4 style={{ fontSize: 15, fontWeight: 700, marginTop: 2, color: 'var(--text-primary)' }}>
+                        Application Reference: {linkedApp.ref}
+                      </h4>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                        Service: {linkedApp.service} · Collection: Document-First via WhatsApp · Assigned to {emp.name}
+                      </div>
                     </div>
-                    <h4 style={{ fontSize: 15, fontWeight: 700, marginTop: 2, color: 'var(--text-primary)' }}>
-                      Application Reference: {linkedApp.ref}
-                    </h4>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      Service: {linkedApp.service} · Collection: Document-First via WhatsApp · Assigned to {emp.name}
-                    </div>
+                    <Button variant="primary" size="sm" onClick={() => navigate(`/applications/${linkedApp.id}`)}>
+                      Open Workspace →
+                    </Button>
                   </div>
-                  <Button variant="primary" size="sm" onClick={() => navigate(`/applications/${linkedApp.id}`)}>
-                    Open Workspace →
-                  </Button>
-                </div>
-              </Card>
+                </Card>
+              )}
             </div>
           )}
 
@@ -151,11 +172,11 @@ export function LeadDetails() {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {[
-                  { stage: '1. Customer Matching Check', detail: 'Checked phone +91 98111 22334. Matched existing customer profile (c3) without duplication.', time: '2026-10-28 11:00' },
-                  { stage: '2. Lead Auto-Creation', detail: 'Spawned lead L-001 tagged with WhatsApp source and MSME/Udyam service.', time: '2026-10-28 11:01' },
-                  { stage: '3. Application Creation', detail: 'Generated statutory reference TX-2026-0155. Linked customer, lead and conversation.', time: '2026-10-28 11:01' },
-                  { stage: '4. Employee Assignment', detail: 'Assigned to Priya Sharma based on lowest active MSME caseload rule.', time: '2026-10-28 11:02' },
-                  { stage: '5. Dual-Intake Link Dispatched', detail: 'Dispatched requirement form token + prompt to drop PDF documents on WhatsApp.', time: '2026-10-28 11:02' },
+                  { stage: '1. Customer Matching Check', detail: `Verified contact ${lead.phone || 'N/A'}. Entity record aligned without duplicates.`, time: lead.updated || 'Recent' },
+                  { stage: '2. Lead Auto-Creation', detail: `Recorded lead ${lead.id} with source: ${lead.source} and service: ${lead.service}.`, time: lead.updated || 'Recent' },
+                  { stage: '3. Application Routing', detail: `Connected statutory workflow engine for ${lead.service}.`, time: lead.updated || 'Recent' },
+                  { stage: '4. Employee Assignment', detail: `Assigned to ${emp.name} based on workload routing rule.`, time: lead.updated || 'Recent' },
+                  { stage: '5. Dual-Intake Setup', detail: 'Dispatched requirement form link and document collection channel.', time: lead.updated || 'Recent' },
                 ].map((h, i) => (
                   <div key={i} style={{ padding: '12px 18px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'flex-start', gap: 10 }}>
                     <CheckCircle2 size={16} style={{ color: 'var(--success)', marginTop: 2, flexShrink: 0 }} />
@@ -173,8 +194,8 @@ export function LeadDetails() {
           {tab === 'activity' && (
             <Card pad={false}>
               {[
-                { actor: emp.name, action: 'Follow-up scheduled', time: '2026-10-28 13:00' },
-                { actor: 'System', action: 'Lead created from WhatsApp', time: '2026-10-28 11:00' },
+                { actor: emp.name, action: 'Lead assignment active', time: lead.updated || 'Recent' },
+                { actor: 'System', action: `Lead created from ${lead.source}`, time: lead.updated || 'Recent' },
               ].map((ev, i) => (
                 <div key={i} style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)', fontSize: 13 }}>
                   <div><span style={{ fontWeight: 500 }}>{ev.actor}</span> · {ev.action}</div>

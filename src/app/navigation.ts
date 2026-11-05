@@ -50,8 +50,8 @@ export const navSections: NavSection[] = [
   {
     title: 'Services',
     items: [
-      { label: 'Service Catalogue', path: '/services', icon: Briefcase },
-      ...(ENABLE_MSME_UDYAM ? [{ label: 'MSME / Udyam', path: '/services/udyam', icon: FileCheck }] : []),
+      { label: 'MSME / Udyam', path: '/services/udyam', icon: FileCheck },
+      { label: 'GST Registration', path: '/services/gst', icon: Building2 },
       ...(ENABLE_FIELD_MAPPING ? [{ label: 'Field Mapping', path: '/services/field-mapping', icon: GitFork }] : []),
     ],
   },

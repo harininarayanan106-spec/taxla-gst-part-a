@@ -15,7 +15,7 @@ export const FEATURE_FLAGS = {
   ENABLE_WHATSAPP: false,
 
   // MSME / Udyam Registration Service Configuration & Readiness (/services/udyam)
-  ENABLE_MSME_UDYAM: false,
+  ENABLE_MSME_UDYAM: true,
 
   // Document Extraction Field Mapping Configuration (/services/field-mapping)
   ENABLE_FIELD_MAPPING: false,

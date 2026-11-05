@@ -7,13 +7,16 @@ import { getEmployee, applications, getCustomer, tasks } from '../../../data/moc
 export function EmployeeProfile() {
   const { employeeId } = useParams();
   const [tab, setTab] = useState('overview');
-  const emp = getEmployee(employeeId || 'e1');
+  const emp = getEmployee(employeeId);
   const empApps = applications.filter(a => a.assignedTo === emp.id);
   const empTasks = tasks.filter(t => t.assignee === emp.id);
+  const assignedAppsCount = empApps.length;
+  const openTasksCount = empTasks.filter(t => t.status !== 'completed').length;
+  const overdueTasksCount = empTasks.filter(t => t.status === 'overdue').length;
 
   return (
     <div>
-      <PageHeader breadcrumbs={[{ label: 'Team', to: '/team/employees' }, { label: emp.name }]} title={emp.name} subtitle={emp.role} />
+      <PageHeader breadcrumbs={[{ label: 'Team', to: '/team' }, { label: emp.name }]} title={emp.name} subtitle={emp.role} />
 
       <div className="tabs" style={{ marginBottom: 20 }}>
         {['Overview', 'Assigned Applications', 'Tasks', 'Activity'].map(t => <button key={t.toLowerCase()} className={`tab ${tab === t.toLowerCase() ? 'active' : ''}`} onClick={() => setTab(t.toLowerCase())}>{t}</button>)}
@@ -30,9 +33,9 @@ export function EmployeeProfile() {
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
-            <Card><div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Assigned Applications</div><div style={{ fontSize: 24, fontWeight: 600 }}>{emp.assignedApps}</div></Card>
-            <Card><div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Open Tasks</div><div style={{ fontSize: 24, fontWeight: 600 }}>{emp.openTasks}</div></Card>
-            <Card><div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Overdue</div><div style={{ fontSize: 24, fontWeight: 600, color: emp.overdueTasks > 0 ? 'var(--error)' : 'inherit' }}>{emp.overdueTasks}</div></Card>
+            <Card><div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Assigned Applications</div><div style={{ fontSize: 24, fontWeight: 600 }}>{assignedAppsCount}</div></Card>
+            <Card><div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Open Tasks</div><div style={{ fontSize: 24, fontWeight: 600 }}>{openTasksCount}</div></Card>
+            <Card><div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Overdue</div><div style={{ fontSize: 24, fontWeight: 600, color: overdueTasksCount > 0 ? 'var(--error)' : 'inherit' }}>{overdueTasksCount}</div></Card>
           </div>
         </Card>
       )}
@@ -42,9 +45,13 @@ export function EmployeeProfile() {
           <table className="table">
             <thead><tr><th>Reference</th><th>Customer</th><th>Stage</th></tr></thead>
             <tbody>
-              {empApps.map(a => { const c = getCustomer(a.customerId); return (
-                <tr key={a.id}><td style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{a.ref}</td><td>{c.name}</td><td><Badge variant="neutral" size="sm">{a.stage.replace(/_/g, ' ')}</Badge></td></tr>
-              ); })}
+              {empApps.length === 0 ? (
+                <tr><td colSpan={3} style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)' }}>No applications assigned to this member.</td></tr>
+              ) : (
+                empApps.map(a => { const c = getCustomer(a.customerId); return (
+                  <tr key={a.id}><td style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{a.ref}</td><td>{c.name}</td><td><Badge variant="neutral" size="sm">{a.stage.replace(/_/g, ' ')}</Badge></td></tr>
+                ); })
+              )}
             </tbody>
           </table>
         </TableContainer>

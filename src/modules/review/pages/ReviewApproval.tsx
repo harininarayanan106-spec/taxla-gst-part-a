@@ -1,12 +1,32 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CheckCircle2, FileCheck, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { Card, Badge, Button, PageHeader } from '../../../components/ui';
-import { getApplication, getCustomer, getEmployee, getSnapshotsByApp } from '../../../data/mockData';
+import { EmptyState } from '../../../components/feedback/EmptyState';
+import { applications, getCustomer, getEmployee, getSnapshotsByApp } from '../../../data/mockData';
 
 export function ReviewApproval() {
-  const app = getApplication('a1');
+  const navigate = useNavigate();
+  const app = applications[0];
+
+  if (!app) {
+    return (
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Review', to: '/review' }, { label: 'Approval' }]}
+          title="Review & Approval"
+        />
+        <EmptyState
+          icon={<ShieldCheck size={48} />}
+          title="No Application for Review"
+          description="There are currently no applications awaiting formal snapshot review and approval."
+          action={<Button variant="primary" onClick={() => navigate('/review')}>Back to Review Queue</Button>}
+        />
+      </div>
+    );
+  }
+
   const customer = getCustomer(app.customerId);
-  const reviewer = getEmployee('e3');
+  const reviewer = getEmployee(app.assignedTo);
   const snapshots = getSnapshotsByApp(app.id);
 
   const checklist = [

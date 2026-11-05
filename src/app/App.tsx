@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import '@/styles/components.css';
 import './layouts/appshell.css';
@@ -6,6 +6,7 @@ import { AppRouter } from './router';
 import { AppShellProvider, useAppShell } from './providers/AppShellProvider';
 import { Sidebar, TopBar } from './layouts/AppShell';
 import { PrototypeFlowLauncher } from './components/PrototypeFlowLauncher';
+import { syncDatabaseState } from '@/data/mockData';
 
 function AuthenticatedLayout({ children }: { children: ReactNode }) {
   const { collapsed, toggle } = useAppShell();
@@ -22,6 +23,10 @@ function AuthenticatedLayout({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
+  useEffect(() => {
+    syncDatabaseState();
+  }, []);
+
   return (
     <BrowserRouter>
       <AppShellProvider>

@@ -394,7 +394,7 @@ export function QualificationBuilder() {
                         <CheckCircle2 size={12} /> All Qualification Checks Passed!
                       </div>
                       <div style={{ marginTop: 4, fontSize: 10, color: '#333' }}>
-                        Triggering: Lead Creation → Application TX-2026-0155 → Priya Sharma Assignment → WhatsApp Requirement Link Dispatch.
+                        Triggering: Lead Creation → Statutory Application Record → Assigned Officer Routing → Requirement Form Delivery.
                       </div>
                     </div>
                   </div>

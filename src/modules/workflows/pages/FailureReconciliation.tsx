@@ -1,4 +1,4 @@
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { PageHeader, Badge, TableContainer, Button } from '../../../components/ui';
 import { workflowRuns, getApplication } from '../../../data/mockData';
 
@@ -7,7 +7,7 @@ export function FailureReconciliation() {
 
   return (
     <div>
-      <PageHeader title="Failure Reconciliation" subtitle="Investigate uncertain and failed outcomes before retrying." breadcrumbs={[{ label: 'Automation', to: '/automation' }, { label: 'Reconciliation' }]} />
+      <PageHeader title="Failure Reconciliation" subtitle="Investigate uncertain and failed outcomes before retrying." breadcrumbs={[{ label: 'Automation', to: '/workflows' }, { label: 'Reconciliation' }]} />
 
       <div style={{ padding: 16, background: 'var(--error-bg)', border: '1px solid var(--error-border)', borderRadius: 'var(--radius-lg)', marginBottom: 20, display: 'flex', gap: 12 }}>
         <AlertCircle size={20} style={{ color: 'var(--error)' }} />
@@ -23,11 +23,11 @@ export function FailureReconciliation() {
               return (
                 <tr key={r.id}>
                   <td style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 500 }}>{r.ref}</td>
-                  <td style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{app.ref}</td>
+                  <td style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{app?.ref || '—'}</td>
                   <td>{r.step}</td>
                   <td style={{ fontSize: 12 }}>{r.checkpoint || r.status === 'outcome_unknown' ? 'Portal acknowledged but verification pending' : 'Portal authentication failed'}</td>
                   <td><Badge variant={r.status === 'outcome_unknown' ? 'error' : 'error'} size="sm">{r.status === 'outcome_unknown' ? 'External Outcome Uncertain' : 'Recoverable Failure'}</Badge></td>
-                  <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>2h ago</td>
+                  <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Recently</td>
                   <td><Badge variant="warning" size="sm">Pending reconciliation</Badge></td>
                   <td><Button variant="secondary" size="sm">Investigate</Button></td>
                 </tr>
@@ -35,7 +35,15 @@ export function FailureReconciliation() {
             })}
           </tbody>
         </table>
-        {failed.length === 0 && <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-muted)' }}><p style={{ fontSize: 14 }}>No failures to reconcile.</p></div>}
+        {failed.length === 0 && (
+          <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-muted)' }}>
+            <CheckCircle2 size={36} style={{ color: 'var(--success)', margin: '0 auto 8px' }} />
+            <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-primary)', marginBottom: 4 }}>
+              No failures to reconcile
+            </div>
+            <p style={{ fontSize: 13 }}>No uncertain portal outcomes or failed pipeline runs found.</p>
+          </div>
+        )}
       </TableContainer>
     </div>
   );

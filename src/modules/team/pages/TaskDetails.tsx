@@ -1,11 +1,31 @@
-import { useParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { Card, PageHeader, Badge, Button } from '../../../components/ui';
+import { EmptyState } from '../../../components/feedback/EmptyState';
 import { tasks, getEmployee, getApplication } from '../../../data/mockData';
 
 export function TaskDetails() {
   const { taskId } = useParams();
-  const task = tasks.find(t => t.id === taskId) || tasks[0];
+  const navigate = useNavigate();
+  const task = tasks.find(t => t.id === taskId);
+
+  if (!task) {
+    return (
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Tasks', to: '/tasks' }, { label: 'Task Details' }]}
+          title="Task Details"
+        />
+        <EmptyState
+          icon={<CheckCircle2 size={48} />}
+          title="Task Not Found"
+          description="The requested task could not be found or has already been completed."
+          action={<Button variant="primary" onClick={() => navigate('/tasks')}>Back to Tasks</Button>}
+        />
+      </div>
+    );
+  }
+
   const emp = getEmployee(task.assignee);
   const app = task.appId ? getApplication(task.appId) : null;
 

@@ -1,13 +1,33 @@
-import { useParams, Link } from 'react-router-dom';
-import { CheckCircle2, Clock, AlertCircle, ArrowLeft, ShieldAlert } from 'lucide-react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { CheckCircle2, Clock, AlertCircle, ArrowLeft, ShieldAlert, Workflow } from 'lucide-react';
 import { Card, Badge, Button, PageHeader } from '../../../components/ui';
+import { EmptyState } from '../../../components/feedback/EmptyState';
 import { getWorkflowRun, getApplication, getCustomer } from '../../../data/mockData';
 
 export function WorkflowRunDetails() {
   const { runId } = useParams();
-  const run = getWorkflowRun(runId || 'w1');
+  const navigate = useNavigate();
+  const run = getWorkflowRun(runId);
+
+  if (!run) {
+    return (
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Automation', to: '/workflows' }, { label: 'Workflow Monitor', to: '/workflows' }, { label: 'Run Details' }]}
+          title="Workflow Run Details"
+        />
+        <EmptyState
+          icon={<Workflow size={48} />}
+          title="Workflow Run Not Found"
+          description="The requested workflow run execution does not exist."
+          action={<Button variant="primary" onClick={() => navigate('/workflows')}>Back to Workflow Monitor</Button>}
+        />
+      </div>
+    );
+  }
+
   const app = getApplication(run.appId);
-  const cust = getCustomer(app.customerId);
+  const cust = getCustomer(app?.customerId);
 
   const steps = [
     { name: 'Readiness check', status: 'completed', time: '08:20:00' },
@@ -18,7 +38,7 @@ export function WorkflowRunDetails() {
 
   return (
     <div>
-      <PageHeader breadcrumbs={[{ label: 'Automation', to: '/automation' }, { label: 'Workflow Monitor', to: '/automation' }, { label: run.ref }]} title={run.ref} subtitle={`${app.ref} · ${cust.name}`} actions={<Button variant="secondary" icon={<ArrowLeft size={16} />}>Back to Monitor</Button>} />
+      <PageHeader breadcrumbs={[{ label: 'Automation', to: '/automation' }, { label: 'Workflow Monitor', to: '/automation' }, { label: run.ref }]} title={run.ref} subtitle={`${app?.ref || 'Application'} · ${cust.name}`} actions={<Button variant="secondary" icon={<ArrowLeft size={16} />}>Back to Monitor</Button>} />
 
       <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
         <Badge variant={run.status === 'completed' ? 'success' : run.status === 'failed' ? 'error' : run.status === 'running' ? 'info' : 'warning'}>{run.status.replace(/_/g, ' ')}</Badge>
@@ -85,7 +105,7 @@ export function WorkflowRunDetails() {
                 <CheckCircle2 size={18} style={{ color: 'var(--success)' }} />
                 <h3 style={{ fontSize: 13 }}>Run Completed</h3>
               </div>
-              <Link to={`/applications/${app.id}`}><Button variant="primary" block>View Application</Button></Link>
+              <Link to={app ? `/applications/${app.id}` : '/applications'}><Button variant="primary" block>View Application</Button></Link>
             </Card>
           )}
         </div>

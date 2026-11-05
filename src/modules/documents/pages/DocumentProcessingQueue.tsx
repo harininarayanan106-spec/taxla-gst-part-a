@@ -35,6 +35,8 @@ export function DocumentProcessingQueue() {
     failed: processingQueueDocuments.filter(d => d.extractionStatus === 'failed' || d.reviewStatus === 'rejected').length,
   };
 
+  const firstAppRef = processingQueueDocuments[0]?.appRef;
+
   return (
     <div>
       <PageHeader
@@ -43,14 +45,16 @@ export function DocumentProcessingQueue() {
         subtitle="Inbound documents from WhatsApp and customer portals awaiting classification, OCR extraction, and employee verification."
         actions={
           <div style={{ display: 'flex', gap: 8 }}>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<Layers size={14} />}
-              onClick={() => setBatchViewApp(batchViewApp ? null : 'TX-2026-0155')}
-            >
-              {batchViewApp ? 'Show All Applications' : 'Batch View: TX-2026-0155'}
-            </Button>
+            {firstAppRef && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Layers size={14} />}
+                onClick={() => setBatchViewApp(batchViewApp ? null : firstAppRef)}
+              >
+                {batchViewApp ? 'Show All Applications' : `Batch View: ${firstAppRef}`}
+              </Button>
+            )}
             <Button
               variant="primary"
               size="sm"
@@ -70,7 +74,7 @@ export function DocumentProcessingQueue() {
             {summary.received}
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-            4 from WhatsApp drop, 2 from portal
+            {processingQueueDocuments.filter(d => d.sourceChannel === 'WhatsApp').length} from WhatsApp, {processingQueueDocuments.filter(d => d.sourceChannel !== 'WhatsApp').length} from portal
           </div>
         </Card>
 

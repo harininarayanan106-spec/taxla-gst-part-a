@@ -13,14 +13,17 @@ export function ReviewQueue() {
     return q === '' || a.ref.toLowerCase().includes(q.toLowerCase()) || c.name.toLowerCase().includes(q.toLowerCase());
   });
 
+  const overdueCount = filtered.filter(a => a.priority === 'high').length;
+  const readyForApprovalCount = filtered.filter(a => a.stage === 'awaiting_review' && a.validationPassed && a.requirementsProgress === 100).length;
+
   return (
     <div>
       <PageHeader title="Review Queue" subtitle="Applications awaiting employee review and approval." breadcrumbs={[{ label: 'Review Queue' }]} />
 
       <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
         <Card style={{ flex: 1 }}><div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Pending Reviews</div><div style={{ fontSize: 24, fontWeight: 600 }}>{filtered.length}</div></Card>
-        <Card style={{ flex: 1 }}><div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Overdue</div><div style={{ fontSize: 24, fontWeight: 600, color: 'var(--error)' }}>1</div></Card>
-        <Card style={{ flex: 1 }}><div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Ready for Approval</div><div style={{ fontSize: 24, fontWeight: 600, color: 'var(--success)' }}>1</div></Card>
+        <Card style={{ flex: 1 }}><div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Overdue / High Priority</div><div style={{ fontSize: 24, fontWeight: 600, color: overdueCount > 0 ? 'var(--error)' : 'inherit' }}>{overdueCount}</div></Card>
+        <Card style={{ flex: 1 }}><div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Ready for Approval</div><div style={{ fontSize: 24, fontWeight: 600, color: readyForApprovalCount > 0 ? 'var(--success)' : 'inherit' }}>{readyForApprovalCount}</div></Card>
       </div>
 
       <div style={{ position: 'relative', marginBottom: 16 }}>

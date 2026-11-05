@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { Card, Button, Badge } from '../../../../components/ui';
 import { defaultAutoCreationConfig, type AutoCreationRuleConfig } from '../../../../data/automationMockData';
+import { employees } from '../../../../data/mockData';
 
 export function CrmAutoCreationRules() {
   const [config, setConfig] = useState<AutoCreationRuleConfig>(defaultAutoCreationConfig);
@@ -191,8 +192,9 @@ export function CrmAutoCreationRules() {
                 <div>
                   <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>Escalation / Fallback Officer</label>
                   <select className="select" value={config.employeeAssignment.fallbackEmployeeId} onChange={e => setConfig({ ...config, employeeAssignment: { ...config.employeeAssignment, fallbackEmployeeId: e.target.value } })}>
-                    <option value="e1">Priya Sharma (Operations Lead)</option>
-                    <option value="e2">Rahul Verma (Senior Associate)</option>
+                    {employees.map(e => (
+                      <option key={e.id} value={e.id}>{e.name} ({e.role})</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -234,7 +236,7 @@ export function CrmAutoCreationRules() {
 
               <Card style={{ background: 'var(--white)', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
-                  Fictional Enquiry Test: <strong>Kavita Rao</strong> (+91 98765 43210)
+                  Fictional Enquiry Test: <strong>Sample Applicant</strong> (+91 98765 43210)
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -244,8 +246,8 @@ export function CrmAutoCreationRules() {
                       <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Customer Matching</span>
                       <Badge variant="info" size="sm">New Profile</Badge>
                     </div>
-                    <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>Kavita Rao</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>No existing customer match. Created CRM Customer: <code>C-2026-092</code></div>
+                    <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>Sample Applicant</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>No existing customer match. Spawns new CRM Customer.</div>
                   </div>
 
                   {/* Lead Result */}
@@ -254,7 +256,7 @@ export function CrmAutoCreationRules() {
                       <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Lead Record</span>
                       <Badge variant="success" size="sm">Auto-Linked</Badge>
                     </div>
-                    <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>LD-2026-088</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>Auto Lead Record</div>
                     <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Source: WhatsApp · Service: MSME/Udyam · Status: Qualified</div>
                   </div>
 
@@ -262,11 +264,11 @@ export function CrmAutoCreationRules() {
                   <div style={{ padding: 12, background: 'var(--orange-tint)', borderRadius: 'var(--radius-md)', border: '1px solid var(--orange-border)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--orange-deep)', textTransform: 'uppercase' }}>Statutory Application</span>
-                      <Badge variant="orange" size="sm">TX-2026-0155</Badge>
+                      <Badge variant="orange" size="sm">TX-NEW</Badge>
                     </div>
                     <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4, color: 'var(--text-primary)' }}>MSME / Udyam Certificate</div>
                     <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      Assigned To: <strong>Priya Sharma</strong> (Workload Policy)
+                      Assigned To: <strong>{employees[0]?.name || 'Operations Lead'}</strong> (Workload Policy)
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
                       Collection: <strong>Dual (Form + WhatsApp Document Intake)</strong>
@@ -279,7 +281,7 @@ export function CrmAutoCreationRules() {
                       <CheckCircle2 size={14} /> WhatsApp Link Dispatched
                     </div>
                     <div style={{ fontSize: 11, color: '#333', marginTop: 4 }}>
-                      Delivered requirement form token to +91 98765 43210 with prompt to drop PDF/images directly.
+                      Delivered requirement form token to applicant with prompt to drop documents directly.
                     </div>
                   </div>
                 </div>
@@ -306,26 +308,26 @@ export function CrmAutoCreationRules() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
               <AlertTriangle size={18} style={{ color: 'var(--warning)' }} />
               <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--warning)' }}>
-                Duplicate Match Detected: Incoming Enquiry from Suresh Patel (+91 98250 14302)
+                Rule Demonstration: Duplicate Conflict Detection & Split Policy
               </span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, background: 'var(--white)', padding: 14, borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
               <div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Incoming WhatsApp Contact</div>
-                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>Suresh Patel</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Phone: +91 98250 14302</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Requested: MSME / Udyam Registration</div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>Enquiry Applicant</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Phone: +91 98765 43210</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Requested: Statutory Registration</div>
               </div>
               <div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Existing Customer Profile (C-001)</div>
-                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>Suresh Patel (Patel Fabrications)</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Active Applications: TX-2026-0142</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Assigned Officer: Priya Sharma</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Existing Customer Profile</div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>Matching Profile Record</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Active Applications: In Progress</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Assigned Officer: {employees[0]?.name || 'Operations Lead'}</div>
               </div>
             </div>
             <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <Button variant="secondary" size="sm">Create Separate Sub-Account</Button>
-              <Button variant="primary" size="sm">Link to Existing Profile (Patel Fabrications)</Button>
+              <Button variant="primary" size="sm">Link to Existing Profile</Button>
             </div>
           </div>
         </Card>

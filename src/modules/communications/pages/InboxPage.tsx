@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { Card, Badge, Avatar, Button } from '@/components';
 import {
-  conversations, messages as initialMessages, getLead, getApplication,
+  conversations, messages as initialMessages, getLead, getApplication, employees,
   type Message, type Conversation
 } from '@/data/mockData';
 import { RequestInformationDrawer, type MissingIssue } from '@/components/common/RequestInformationDrawer';
@@ -32,7 +32,7 @@ export function InboxPage() {
       conversationId: selected,
       direction: 'out',
       senderType: 'employee',
-      senderName: 'Priya Sharma',
+      senderName: employees[0]?.name || 'Operations Officer',
       text: composerText,
       time: 'Just now',
       status: 'delivered',
@@ -98,7 +98,12 @@ export function InboxPage() {
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto' }}>
-          {convList.map(c => {
+          {convList.length === 0 ? (
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+              No WhatsApp conversations found.
+            </div>
+          ) : (
+            convList.map(c => {
             const isSelected = selected === c.id;
             return (
               <div
@@ -141,7 +146,7 @@ export function InboxPage() {
                 </div>
               </div>
             );
-          })}
+          }))}
         </div>
       </div>
 
@@ -431,7 +436,7 @@ export function InboxPage() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <CheckCircle2 size={13} style={{ color: 'var(--success)' }} />
-                  <span>Application created: <strong>TX-2026-0155</strong></span>
+                  <span>Application: <strong>{application ? application.ref : 'Pending'}</strong></span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <CheckCircle2 size={13} style={{ color: 'var(--success)' }} />
@@ -533,7 +538,7 @@ export function InboxPage() {
       {/* Request Information Drawer */}
       {missingDrawerOpen && conv && (
         <RequestInformationDrawer
-          appRef={conv.applicationId ? 'TX-2026-0155' : 'TX-2026-0142'}
+          appRef={application?.ref || conv.applicationId || 'TX-NEW'}
           customerName={conv.name}
           customerPhone={conv.phone}
           issues={mockIssues}
@@ -545,7 +550,7 @@ export function InboxPage() {
               conversationId: conv.id,
               direction: 'out',
               senderType: 'employee',
-              senderName: 'Priya Sharma',
+              senderName: employees[0]?.name || 'Operations Officer',
               text: sentMsg,
               time: 'Just now',
               status: 'delivered',

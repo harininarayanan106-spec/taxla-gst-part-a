@@ -20,10 +20,10 @@ function Logo() {
 export function Sidebar({ collapsed, onToggle: _onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const location = useLocation();
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
-    // Auto-expand the section containing the current route
+    // Statically open all sections with down arrow by default
     const map: Record<string, boolean> = {};
-    navSections.forEach((s, i) => {
-      map[i] = s.items.some(item => location.pathname === item.path || location.pathname.startsWith(item.path + '/'));
+    navSections.forEach((_, i) => {
+      map[i] = true;
     });
     return map;
   });
@@ -40,13 +40,13 @@ export function Sidebar({ collapsed, onToggle: _onToggle }: { collapsed: boolean
 
       <nav className="sidebar-nav">
         {navSections.map((section, si) => {
-          const isExpanded = collapsed || expanded[si];
+          const isExpanded = collapsed || (expanded[si] ?? true);
           return (
             <div key={si} className="sidebar-section">
               {!collapsed && (
                 <button
                   className="sidebar-section-title"
-                  onClick={() => setExpanded(p => ({ ...p, [si]: !p[si] }))}
+                  onClick={() => setExpanded(p => ({ ...p, [si]: !(p[si] ?? true) }))}
                 >
                   {section.title}
                   <ChevronDown size={14} style={{ transform: isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.15s' }} />

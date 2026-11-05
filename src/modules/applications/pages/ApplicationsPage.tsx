@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Plus, Search, Smartphone, SlidersHorizontal } from 'lucide-react';
+import { Plus, Search, Smartphone, SlidersHorizontal, FolderKanban } from 'lucide-react';
 import { LinkButton, Card, PageHeader, Badge, Avatar, TableContainer, Button } from '../../../components/ui';
-import { applications, getCustomer, getEmployee, stageLabels, type AppStage } from '../../../data/mockData';
+import { applications, getCustomer, getEmployee, stageLabels, syncDatabaseState, type AppStage } from '../../../data/mockData';
 
 const stageBadgeMap: Record<AppStage, 'orange' | 'warning' | 'error' | 'info' | 'success' | 'neutral'> = {
   draft: 'neutral',
@@ -36,6 +36,14 @@ export function ApplicationsPage() {
   const [stageFilter, setStageFilter] = useState('all');
   const [methodFilter, setMethodFilter] = useState('all');
   const [showExtendedColumns, setShowExtendedColumns] = useState(true);
+  const [, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    syncDatabaseState();
+    const handleUpdate = () => setRefreshKey(k => k + 1);
+    window.addEventListener('taxla-data-updated', handleUpdate);
+    return () => window.removeEventListener('taxla-data-updated', handleUpdate);
+  }, []);
 
   const filtered = applications.filter(a => {
     const cust = getCustomer(a.customerId);
@@ -51,6 +59,11 @@ export function ApplicationsPage() {
       (methodFilter === 'document_first' && a.collectionMethod === 'document_first');
     return match && stage && method;
   });
+
+  const activeAppsCount = applications.filter(a => !['completed', 'cancelled'].includes(a.stage)).length;
+  const docFirstCount = applications.filter(a => a.sourceChannel === 'WhatsApp' || a.collectionMethod === 'document_first').length;
+  const awaitingReviewCount = applications.filter(a => a.stage === 'awaiting_review').length;
+  const requiresAttentionCount = applications.filter(a => ['validation_required', 'awaiting_human', 'outcome_verification', 'failed'].includes(a.stage)).length;
 
   return (
     <div>
@@ -75,12 +88,12 @@ export function ApplicationsPage() {
         }
       />
 
-      {/* Summary cards */}
+      {/* Dynamic summary cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 20 }}>
-        <SummaryCard label="Active Applications" value="6" variant="info" />
-        <SummaryCard label="Document-First (WhatsApp)" value="4" variant="orange" />
-        <SummaryCard label="Awaiting Review" value="2" variant="orange" />
-        <SummaryCard label="Requires Attention" value="3" variant="error" />
+        <SummaryCard label="Active Applications" value={String(activeAppsCount)} variant="info" />
+        <SummaryCard label="Document-First (WhatsApp)" value={String(docFirstCount)} variant="orange" />
+        <SummaryCard label="Awaiting Review" value={String(awaitingReviewCount)} variant="orange" />
+        <SummaryCard label="Requires Attention" value={String(requiresAttentionCount)} variant="error" />
       </div>
 
       {/* Filter toolbar */}
@@ -143,138 +156,130 @@ export function ApplicationsPage() {
             </tr>
           </thead>
           <tbody>
-            {filtered.map(app => {
-              const cust = getCustomer(app.customerId);
-              const emp = getEmployee(app.assignedTo);
-              return (
-                <tr key={app.id} className="clickable" onClick={() => navigate(`/applications/${app.id}`)}>
-                  <td style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 600 }}>{app.ref}</td>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{cust.name}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{cust.business}</div>
-                  </td>
-                  <td>{app.service}</td>
-
-                  {showExtendedColumns && (
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={showExtendedColumns ? 10 : 8} style={{ textAlign: 'center', padding: '48px 16px', color: 'var(--text-muted)' }}>
+                  <FolderKanban size={36} style={{ color: 'var(--text-muted)', margin: '0 auto 8px' }} />
+                  <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-primary)', marginBottom: 4 }}>
+                    No applications found
+                  </div>
+                  <div style={{ fontSize: 13, marginBottom: 16 }}>
+                    {q || stageFilter !== 'all' || methodFilter !== 'all' ? 'No applications match your active filters.' : 'No statutory applications have been created yet.'}
+                  </div>
+                  <LinkButton to="/applications/new" variant="primary" size="sm" icon={<Plus size={14} />}>
+                    Create Application
+                  </LinkButton>
+                </td>
+              </tr>
+            ) : (
+              filtered.map(app => {
+                const cust = getCustomer(app.customerId);
+                const emp = getEmployee(app.assignedTo);
+                return (
+                  <tr key={app.id} className="clickable" onClick={() => navigate(`/applications/${app.id}`)}>
+                    <td style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 600 }}>{app.ref}</td>
                     <td>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                        {app.sourceChannel === 'WhatsApp' ? (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: '#218653', fontWeight: 600 }}>
-                            <Smartphone size={11} /> WhatsApp
-                          </span>
-                        ) : (
-                          <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-                            {app.sourceChannel || 'Web Portal'}
-                          </span>
-                        )}
-                        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                          {app.collectionMethod === 'document_first' ? 'Document-First' : 'Form-First'}
-                        </span>
-                      </div>
+                      <div style={{ fontWeight: 600 }}>{cust.name}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{cust.business}</div>
                     </td>
-                  )}
+                    <td>{app.service}</td>
 
-                  <td>
-                    <Badge variant={stageBadgeMap[app.stage]} size="sm">
-                      {stageLabels[app.stage]}
-                    </Badge>
-                  </td>
+                    {showExtendedColumns && (
+                      <td>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                          {app.sourceChannel === 'WhatsApp' ? (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: '#1B6B44', fontWeight: 600 }}>
+                              <Smartphone size={12} /> WhatsApp Inbound
+                            </span>
+                          ) : (
+                            <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                              {app.sourceChannel || 'Direct'}
+                            </span>
+                          )}
+                          <span style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                            {app.collectionMethod === 'document_first'
+                              ? 'Doc-First (OCR)'
+                              : app.collectionMethod === 'form_first'
+                              ? 'Form-First'
+                              : 'Hybrid'}
+                          </span>
+                        </div>
+                      </td>
+                    )}
 
-                  {showExtendedColumns && (
+                    <td>
+                      <Badge variant={stageBadgeMap[app.stage]} size="sm">
+                        {stageLabels[app.stage]}
+                      </Badge>
+                    </td>
+
+                    {showExtendedColumns && (
+                      <td>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+                            <span style={{ color: app.requirementsProgress === 100 ? 'var(--success)' : 'var(--text-secondary)' }}>
+                              Req: {app.requirementsProgress}%
+                            </span>
+                            <span style={{ color: app.documentsComplete ? 'var(--success)' : 'var(--warning)' }}>
+                              Docs: {app.documentsComplete ? '✓' : 'Pending'}
+                            </span>
+                          </div>
+                          {app.extractedFieldsCount !== undefined && app.extractedFieldsCount > 0 && (
+                            <span style={{ fontSize: 10, color: 'var(--orange-deep)', fontWeight: 500 }}>
+                              {app.extractedFieldsCount} fields extracted
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    )}
+
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: 12, fontWeight: 600, fontFamily: 'var(--mono)' }}>
-                          {app.requirementsProgress}%
-                        </span>
-                        {app.documentsComplete ? (
-                          <span style={{ fontSize: 10, color: 'var(--success)' }}>● Docs Ready</span>
-                        ) : (
-                          <span style={{ fontSize: 10, color: 'var(--warning)' }}>● Incomplete</span>
-                        )}
+                        <Avatar initials={emp.initials} size={24} />
+                        <span style={{ fontSize: 12 }}>{emp.name.split(' ')[0]}</span>
                       </div>
                     </td>
-                  )}
-
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <Avatar initials={emp.initials} size={24} />
-                      <span style={{ fontSize: 12 }}>{emp.name.split(' ')[0]}</span>
-                    </div>
-                  </td>
-                  <td>
-                    <Badge variant={payBadgeMap[app.paymentStatus]} size="sm">
-                      {app.paymentStatus.replace('_', ' ')}
-                    </Badge>
-                  </td>
-                  <td>
-                    {app.priority === 'high' ? (
-                      <Badge variant="error" size="sm">High</Badge>
-                    ) : app.priority === 'medium' ? (
-                      <Badge variant="warning" size="sm">Medium</Badge>
-                    ) : (
-                      <Badge variant="neutral" size="sm">Low</Badge>
-                    )}
-                  </td>
-                  <td>
-                    <Link
-                      to={`/applications/${app.id}`}
-                      style={{ fontSize: 12, color: 'var(--orange-deep)', fontWeight: 600 }}
-                      onClick={e => e.stopPropagation()}
-                    >
-                      Workspace →
-                    </Link>
-                  </td>
-                </tr>
-              );
-            })}
+                    <td>
+                      <Badge variant={payBadgeMap[app.paymentStatus] || 'neutral'} size="sm">
+                        {app.paymentStatus.replace('_', ' ')}
+                      </Badge>
+                    </td>
+                    <td>
+                      {app.priority === 'high' ? (
+                        <Badge variant="error" size="sm">High</Badge>
+                      ) : app.priority === 'medium' ? (
+                        <Badge variant="warning" size="sm">Medium</Badge>
+                      ) : (
+                        <Badge variant="neutral" size="sm">Low</Badge>
+                      )}
+                    </td>
+                    <td>
+                      <Link
+                        to={`/applications/${app.id}`}
+                        style={{ fontSize: 12, color: 'var(--orange-deep)', fontWeight: 600 }}
+                        onClick={e => e.stopPropagation()}
+                      >
+                        Workspace →
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
-        {filtered.length === 0 && (
-          <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-muted)' }}>
-            <p style={{ fontSize: 14, marginBottom: 8 }}>No applications match your filters.</p>
-            <button
-              onClick={() => {
-                setQ('');
-                setStageFilter('all');
-                setMethodFilter('all');
-              }}
-              className="btn btn-secondary btn-sm"
-            >
-              Clear filters
-            </button>
-          </div>
-        )}
       </TableContainer>
     </div>
   );
 }
 
-function SummaryCard({
-  label,
-  value,
-  variant,
-}: {
-  label: string;
-  value: string;
-  variant: 'info' | 'warning' | 'orange' | 'error';
-}) {
-  const colorMap = {
-    info: 'var(--info)',
-    warning: 'var(--warning)',
-    orange: 'var(--orange-deep)',
-    error: 'var(--error)',
-  };
+function SummaryCard({ label, value, variant }: { label: string; value: string; variant: 'info' | 'warning' | 'orange' | 'error' }) {
+  const bgMap = { info: 'var(--info-bg)', warning: 'var(--warning-bg)', orange: 'var(--orange-tint)', error: 'var(--error-bg)' };
+  const colorMap = { info: 'var(--info)', warning: 'var(--warning)', orange: 'var(--orange-deep)', error: 'var(--error)' };
   return (
-    <Card pad>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{label}</div>
-          <div style={{ fontSize: 24, fontWeight: 700, fontFamily: 'var(--mono)' }} className="tabular">
-            {value}
-          </div>
-        </div>
-        <div style={{ width: 8, height: 32, borderRadius: 4, background: colorMap[variant] }} />
-      </div>
+    <Card style={{ borderLeft: `3px solid ${colorMap[variant]}` }}>
+      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>{label}</div>
+      <div style={{ fontSize: 24, fontWeight: 600, color: colorMap[variant], fontFamily: 'var(--mono)' }} className="tabular">{value}</div>
     </Card>
   );
 }
