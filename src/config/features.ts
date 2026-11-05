@@ -1,0 +1,34 @@
+/**
+ * Application Feature Flags Configuration
+ *
+ * Set flags to `true` to enable or `false` to hide features across the application.
+ *
+ * When flags are false:
+ * - The respective items are hidden from the sidebar navigation.
+ * - The routes safely redirect to fallback pages.
+ * - Associated in-app action buttons and links are hidden or redirected.
+ *
+ * To re-enable any feature at any time, simply change its flag to true.
+ */
+export const FEATURE_FLAGS = {
+  // WhatsApp Inbox & WhatsApp Automation (/inbox, /whatsapp-automation)
+  ENABLE_WHATSAPP: false,
+
+  // MSME / Udyam Registration Service Configuration & Readiness (/services/udyam)
+  ENABLE_MSME_UDYAM: false,
+
+  // Document Extraction Field Mapping Configuration (/services/field-mapping)
+  ENABLE_FIELD_MAPPING: false,
+
+  // Document Processing Queue (/documents/queue)
+  ENABLE_PROCESSING_QUEUE: false,
+
+  // Operational Reports (/reports)
+  ENABLE_REPORTS: false,
+} as const;
+
+export const ENABLE_WHATSAPP: boolean = FEATURE_FLAGS.ENABLE_WHATSAPP;
+export const ENABLE_MSME_UDYAM: boolean = FEATURE_FLAGS.ENABLE_MSME_UDYAM;
+export const ENABLE_FIELD_MAPPING: boolean = FEATURE_FLAGS.ENABLE_FIELD_MAPPING;
+export const ENABLE_PROCESSING_QUEUE: boolean = FEATURE_FLAGS.ENABLE_PROCESSING_QUEUE;
+export const ENABLE_REPORTS: boolean = FEATURE_FLAGS.ENABLE_REPORTS;

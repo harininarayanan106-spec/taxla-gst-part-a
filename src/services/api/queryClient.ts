@@ -1,0 +1,22 @@
+import { QueryClient } from '@tanstack/react-query';
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: (failureCount, error) => {
+        // Do not retry 4xx errors
+        if (typeof error === 'object' && error !== null && 'statusCode' in error) {
+          const status = (error as { statusCode: number }).statusCode;
+          if (status >= 400 && status < 500) return false;
+        }
+        return failureCount < 2;
+      },
+      refetchOnWindowFocus: false,
+      staleTime: 1000 * 60 * 2, // 2 minutes
+    },
+    mutations: {
+      retry: false,
+    },
+  },
+});
+

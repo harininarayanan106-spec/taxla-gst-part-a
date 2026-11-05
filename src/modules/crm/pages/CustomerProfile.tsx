@@ -1,0 +1,233 @@
+import { useState } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { Phone, Mail, Building2, MapPin, Plus, MessageSquare, Smartphone, ShieldCheck, FileText } from 'lucide-react';
+import { Card, Badge, Button, Avatar, PageHeader, TableContainer } from '../../../components/ui';
+import { getCustomer, getEmployee, applications, stageLabels } from '../../../data/mockData';
+import { ENABLE_WHATSAPP, ENABLE_PROCESSING_QUEUE } from '../../../config/features';
+
+export function CustomerProfile() {
+  const { customerId } = useParams();
+  const navigate = useNavigate();
+  const customer = getCustomer(customerId || 'c3');
+  const emp = getEmployee(customer.assignedTo);
+  const [tab, setTab] = useState('overview');
+  const custApps = applications.filter(a => a.customerId === customer.id);
+
+  return (
+    <div>
+      <PageHeader
+        breadcrumbs={[{ label: 'Customers', to: '/customers' }, { label: customer.name }]}
+        title={customer.name}
+        subtitle={`${customer.business} · ${customer.city}`}
+        actions={
+          <div style={{ display: 'flex', gap: 8 }}>
+            {ENABLE_WHATSAPP && (
+              <Button variant="secondary" icon={<MessageSquare size={16} />} onClick={() => navigate('/inbox')}>
+                WhatsApp Stream
+              </Button>
+            )}
+            <Button variant="primary" icon={<Plus size={16} />} onClick={() => navigate('/applications/new')}>
+              New Application
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="tabs" style={{ marginBottom: 20 }}>
+        {['Overview', 'Applications', 'Communications', 'Documents', 'Activity'].map(t => (
+          <button
+            key={t.toLowerCase()}
+            className={`tab ${tab === t.toLowerCase() ? 'active' : ''}`}
+            onClick={() => setTab(t.toLowerCase())}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 24 }}>
+        <div>
+          {tab === 'overview' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <Card>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                  <h3 style={{ fontSize: 14, fontWeight: 600 }}>Client Contact & Compliance Profile</h3>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--success)' }}>
+                    <ShieldCheck size={14} /> Identity Verified
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                  <Info icon={<Phone size={14} />} label="WhatsApp Phone" value={customer.phone} />
+                  <Info icon={<Mail size={14} />} label="Official Email" value={customer.email} />
+                  <Info icon={<Building2 size={14} />} label="Registered Enterprise" value={customer.business} />
+                  <Info icon={<MapPin size={14} />} label="City / Region" value={customer.city} />
+                  <Info label="Masked Enterprise PAN" value="AAAFM****E" />
+                  <Info label="Masked Authorised Aadhaar" value="XXXX-XXXX-9142" />
+                </div>
+              </Card>
+
+              {/* Communication Channel */}
+              <Card style={{ border: '1px solid var(--border)', background: 'var(--surface-1)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                  <Smartphone size={16} style={{ color: '#218653' }} />
+                  <h4 style={{ fontSize: 13, fontWeight: 600 }}>Preferred Intake Channel: WhatsApp</h4>
+                </div>
+                <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  Customer actively submits documents via WhatsApp Business API (+91 90040 55219). All uploaded files are routed to the Document Processing Queue.
+                </p>
+              </Card>
+            </div>
+          )}
+
+          {tab === 'applications' && (
+            <TableContainer>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Reference</th>
+                    <th>Service</th>
+                    <th>Collection Mode</th>
+                    <th>Stage</th>
+                    <th>Payment</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {custApps.map(app => (
+                    <tr key={app.id} className="clickable" onClick={() => navigate(`/applications/${app.id}`)}>
+                      <td style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 600 }}>{app.ref}</td>
+                      <td>{app.service}</td>
+                      <td>
+                        <Badge variant="orange" size="sm">
+                          {app.collectionMethod === 'document_first' ? 'Document-First (WhatsApp)' : 'Form-First'}
+                        </Badge>
+                      </td>
+                      <td>
+                        <Badge variant="neutral" size="sm">
+                          {stageLabels[app.stage]}
+                        </Badge>
+                      </td>
+                      <td>
+                        <Badge variant={app.paymentStatus === 'paid' ? 'success' : 'warning'} size="sm">
+                          {app.paymentStatus}
+                        </Badge>
+                      </td>
+                      <td>
+                        <Link to={`/applications/${app.id}`} style={{ fontSize: 12, color: 'var(--orange-deep)', fontWeight: 600 }}>
+                          Open →
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                  {custApps.length === 0 && (
+                    <tr>
+                      <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 32 }}>
+                        No statutory applications found for this client.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </TableContainer>
+          )}
+
+          {tab === 'communications' && (
+            <Card pad={false}>
+              <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h3 style={{ fontSize: 14, fontWeight: 600 }}>WhatsApp Communication Timeline</h3>
+                {ENABLE_WHATSAPP && (
+                  <Button variant="secondary" size="sm" onClick={() => navigate('/inbox')}>
+                    Open in Inbox →
+                  </Button>
+                )}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                {[
+                  { sender: 'Arjun Mehta', text: 'Sharing our electricity bill for the Hinjewadi plant.', time: '2026-10-28 14:26', isDoc: true },
+                  { sender: 'Priya Sharma (AINCURU)', text: 'Thank you Arjun! 4 documents received. Our OCR pipeline is extracting details now.', time: '2026-10-28 14:27' },
+                  { sender: 'TAXLA Automation Bot', text: 'Requirement form link sent with prompt for WhatsApp document drop.', time: '2026-10-28 14:15' },
+                  { sender: 'TAXLA Bot', text: 'MSME Qualification completed successfully.', time: '2026-10-28 14:14' },
+                ].map((msg, idx) => (
+                  <div key={idx} style={{ padding: '12px 18px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 10 }}>
+                    <Smartphone size={16} style={{ color: '#218653', marginTop: 2, flexShrink: 0 }} />
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600 }}>{msg.sender}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{msg.text}</div>
+                    </div>
+                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{msg.time}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {tab === 'documents' && (
+            <Card pad={false}>
+              <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
+                <h3 style={{ fontSize: 14, fontWeight: 600 }}>Uploaded Documents</h3>
+              </div>
+              <div style={{ padding: 16 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {['MehtaTech_Aadhaar_Card.pdf', 'PAN_Card_Enterprise.pdf', 'HDFC_Bank_Cancelled_Cheque.pdf', 'Electricity_Bill_Factory.pdf'].map((docName, i) => (
+                    <div key={i} style={{ padding: 10, background: 'var(--surface-1)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <FileText size={16} style={{ color: 'var(--orange-deep)' }} />
+                        <span style={{ fontSize: 13, fontWeight: 500 }}>{docName}</span>
+                      </div>
+                      {ENABLE_PROCESSING_QUEUE && (
+                        <Button variant="ghost" size="sm" onClick={() => navigate('/documents/queue')}>
+                          Inspect in Queue
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Card>
+          )}
+
+          {tab === 'activity' && (
+            <Card pad>
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                Client created from WhatsApp enquiry on 2026-10-26. Active application TX-2026-0155 in progress.
+              </div>
+            </Card>
+          )}
+        </div>
+
+        {/* Right Info Sidebar */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <Card>
+            <h3 style={{ fontSize: 13, fontWeight: 600, marginBottom: 12 }}>Assigned Account Manager</h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Avatar initials={emp.initials} size={36} />
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 500 }}>{emp.name}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{emp.role}</div>
+              </div>
+            </div>
+          </Card>
+
+          <Card>
+            <h3 style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Statutory Compliance Summary</h3>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              Enterprise constitution verified as Limited Liability Partnership. All data retained per ISO 27001 statutory standards.
+            </div>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Info({ icon, label, value }: { icon?: React.ReactNode; label: string; value: string }) {
+  return (
+    <div>
+      <div style={{ fontSize: 11, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4, textTransform: 'uppercase' }}>
+        {icon}{label}
+      </div>
+      <div style={{ fontSize: 13, fontWeight: 500, marginTop: 2 }}>{value}</div>
+    </div>
+  );
+}
