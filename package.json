@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "prepare": "git config core.hooksPath .githooks",
     "test:e2e": "playwright test --config=playwright/playwright.config.ts",
     "test:e2e:ui": "playwright test --config=playwright/playwright.config.ts --ui"
   },
