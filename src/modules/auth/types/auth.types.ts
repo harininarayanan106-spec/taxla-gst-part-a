@@ -12,6 +12,26 @@ export interface LoginCredentials {
   role?: string;
 }
 
+export interface RegistrationRequest {
+  name: string;
+  email: string;
+  phone?: string;
+  password: string;
+  confirm_password: string;
+}
+
+export interface RegistrationResponse {
+  message: string;
+  user: {
+    id: number;
+    email: string;
+    name: string;
+    phone: string | null;
+    is_active: boolean;
+    role: string | null;
+  };
+}
+
 export interface AuthResponse {
   token: string;
   user: User;

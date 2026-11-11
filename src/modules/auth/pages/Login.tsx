@@ -162,7 +162,10 @@ export function Login() {
             </Button>
           </form>
 
-          <p style={{ marginTop: 24, fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>
+          <p style={{ marginTop: 20, fontSize: 13, color: 'var(--text-secondary)', textAlign: 'center' }}>
+            Don&apos;t have an account? <Link to="/register" style={{ color: 'var(--orange-deep)', fontWeight: 600 }}>Create an account</Link>
+          </p>
+          <p style={{ marginTop: 16, fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>
             By signing in, you agree to the AINCURU acceptable use policy and data handling terms.
           </p>
         </div>
