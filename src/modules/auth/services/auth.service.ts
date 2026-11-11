@@ -1,8 +1,36 @@
-import { apiClient, setAuthToken } from '@/services/api';
-import type { LoginCredentials, AuthResponse, User } from '../types/auth.types';
+import { apiClient, ENDPOINTS, setAuthToken } from '@/services/api';
+import type {
+  LoginCredentials,
+  AuthResponse,
+  User,
+  RegistrationRequest,
+  RegistrationResponse,
+} from '../types/auth.types';
 import { AUTH_STORAGE_KEYS } from '../constants/auth.constants';
 
 export const authService = {
+  async register(request: RegistrationRequest): Promise<RegistrationResponse> {
+    const response = await apiClient<RegistrationResponse>(ENDPOINTS.AUTH.REGISTER, {
+      method: 'POST',
+      body: JSON.stringify(request),
+    });
+
+    if (
+      typeof response?.message !== 'string' ||
+      !response.user ||
+      typeof response.user.id !== 'number' ||
+      typeof response.user.email !== 'string' ||
+      typeof response.user.name !== 'string' ||
+      typeof response.user.is_active !== 'boolean' ||
+      !(response.user.phone === null || typeof response.user.phone === 'string') ||
+      !(response.user.role === null || typeof response.user.role === 'string')
+    ) {
+      throw new Error('Unexpected registration response');
+    }
+
+    return response;
+  },
+
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     try {
       const response = await apiClient<AuthResponse>('/auth/login', {

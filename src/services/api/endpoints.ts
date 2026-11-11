@@ -4,6 +4,7 @@ export const ENDPOINTS = {
   HEALTH: '/health',
   AUTH: {
     LOGIN: '/auth/login',
+    REGISTER: '/auth/register',
     LOGOUT: '/auth/logout',
     ME: '/auth/me',
   },

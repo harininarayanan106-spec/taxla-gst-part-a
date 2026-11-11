@@ -5,7 +5,7 @@ import {
   ENABLE_PROCESSING_QUEUE, ENABLE_REPORTS,
 } from '@/config/features';
 
-import { Login } from '@/modules/auth';
+import { Login, Register } from '@/modules/auth';
 import { Dashboard } from '@/modules/dashboard';
 import {
   LeadsPage,
@@ -79,6 +79,7 @@ import {
 const authRoutes = (
   <Routes>
     <Route path="/login" element={<Login />} />
+    <Route path="/register" element={<Register />} />
     <Route path="*" element={<Login />} />
   </Routes>
 );
@@ -102,7 +103,7 @@ export function AppRouter({ layout: Layout }: { layout: ComponentType<{ children
     return <PublicLayout>{publicRoutes}</PublicLayout>;
   }
 
-  if (location.pathname === '/login') {
+  if (location.pathname === '/login' || location.pathname === '/register') {
     return authRoutes;
   }
 

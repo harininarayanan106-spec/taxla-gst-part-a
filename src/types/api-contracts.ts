@@ -8,7 +8,7 @@ export type ISODateString = string;
 
 // Identity & Tenancy
 export interface UserContract {
-  id: UUID;
+  id: number;
   email: string;
   name: string;
   phone?: string;
@@ -34,7 +34,7 @@ export interface CustomerContract {
   email: string;
   city: string;
   status: 'active' | 'inactive';
-  assigned_to_user_id?: UUID;
+  assigned_to_user_id?: number;
   created_at: ISODateString;
   updated_at: ISODateString;
 }
@@ -49,7 +49,7 @@ export interface LeadContract {
   service_code: string;
   source: string;
   status: 'new' | 'contacted' | 'qualified' | 'unqualified' | 'converted';
-  assigned_to_user_id?: UUID;
+  assigned_to_user_id?: number;
   customer_id?: UUID;
   created_at: ISODateString;
 }
@@ -87,7 +87,7 @@ export interface ApplicationContract {
   service_code: string;
   service_version: string;
   stage: ApplicationStage;
-  assigned_to_user_id?: UUID;
+  assigned_to_user_id?: number;
   priority: 'low' | 'medium' | 'high';
   payment_status: 'pending' | 'paid' | 'failed' | 'not_required';
   revision: number;
@@ -152,7 +152,7 @@ export interface ApprovedSnapshotContract {
   service_version: string;
   canonical_json: Record<string, unknown>;
   sha256_hash: string;
-  approved_by_user_id: UUID;
+  approved_by_user_id: number;
   approved_at: ISODateString;
 }
 
@@ -173,7 +173,7 @@ export interface HumanCheckpointContract {
   workflow_run_id: UUID;
   checkpoint_type: 'captcha' | 'otp' | 'manual_review' | 'upload_required';
   instructions: string;
-  assigned_to_user_id?: UUID;
+  assigned_to_user_id?: number;
   status: 'waiting' | 'completed' | 'expired';
   created_at: ISODateString;
   completed_at?: ISODateString;
