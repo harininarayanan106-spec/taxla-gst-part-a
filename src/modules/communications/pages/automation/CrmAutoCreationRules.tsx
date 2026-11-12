@@ -191,7 +191,7 @@ export function CrmAutoCreationRules() {
                 </div>
                 <div>
                   <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>Escalation / Fallback Officer</label>
-                  <select className="select" value={config.employeeAssignment.fallbackEmployeeId} onChange={e => setConfig({ ...config, employeeAssignment: { ...config.employeeAssignment, fallbackEmployeeId: e.target.value } })}>
+                  <select className="select" value={config.employeeAssignment.fallbackEmployeeId} onChange={e => setConfig({ ...config, employeeAssignment: { ...config.employeeAssignment, fallbackEmployeeId: Number(e.target.value) } })}>
                     {employees.map(e => (
                       <option key={e.id} value={e.id}>{e.name} ({e.role})</option>
                     ))}

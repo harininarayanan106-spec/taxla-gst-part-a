@@ -13,7 +13,7 @@ export function CreateLead() {
   const [source, setSource] = useState('WhatsApp');
   const [service, setService] = useState('MSME/Udyam');
   const [notes, setNotes] = useState('');
-  const [assignedTo, setAssignedTo] = useState('e1');
+  const [assignedTo, setAssignedTo] = useState<number | null>(employees[0]?.id ?? null);
   const [nextFollowUp, setNextFollowUp] = useState('');
   const [showDuplicate, setShowDuplicate] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -39,7 +39,7 @@ export function CreateLead() {
         email: email.trim() || '',
         source,
         service,
-        assignedTo,
+        assignedTo: assignedTo ?? undefined,
         nextFollowUp,
         status: 'new',
       });
@@ -131,8 +131,8 @@ export function CreateLead() {
           <Field label="Assign to">
             <select
               className="select"
-              value={assignedTo}
-              onChange={e => setAssignedTo(e.target.value)}
+              value={assignedTo ?? ''}
+              onChange={e => setAssignedTo(e.target.value ? Number(e.target.value) : null)}
             >
               {employees.filter(e => e.status === 'active').map(e => (
                 <option key={e.id} value={e.id}>{e.name}</option>

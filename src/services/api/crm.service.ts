@@ -1,8 +1,9 @@
+
 import apiClient from './api-client';
 import { ENDPOINTS } from './endpoints';
 
 export interface BackendCustomer {
-  id: string;
+  id: number;
   display_name: string;
   legal_name?: string | null;
   customer_type: string;
@@ -24,7 +25,7 @@ export interface BackendCustomerCreate {
 }
 
 export interface BackendLead {
-  id: string;
+  id: number;
   name: string;
   phone: string;
   email?: string | null;
@@ -69,4 +70,3 @@ export const crmApi = {
     });
   },
 };
-

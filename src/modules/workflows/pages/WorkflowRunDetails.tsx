@@ -7,7 +7,10 @@ import { getWorkflowRun, getApplication, getCustomer } from '../../../data/mockD
 export function WorkflowRunDetails() {
   const { runId } = useParams();
   const navigate = useNavigate();
-  const run = getWorkflowRun(runId);
+  const numericRunId = runId ? Number(runId) : NaN;
+  const run = Number.isInteger(numericRunId)
+    ? getWorkflowRun(numericRunId)
+    : undefined;
 
   if (!run) {
     return (

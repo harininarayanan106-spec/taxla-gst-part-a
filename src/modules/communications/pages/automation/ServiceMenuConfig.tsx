@@ -1,47 +1,89 @@
+
 import { useState } from 'react';
 import { Smartphone, Plus, Edit2, ArrowUpDown } from 'lucide-react';
 import { Card, Button, Badge } from '../../../../components/ui';
-import { serviceMenuOptions, type ServiceMenuOption } from '../../../../data/automationMockData';
+import {
+  serviceMenuOptions,
+  type ServiceMenuOption,
+} from '../../../../data/automationMockData';
 import { TaxlaBotAvatar } from '../../../../components/BrandLogo';
 
 export function ServiceMenuConfig() {
-  const [options, setOptions] = useState<ServiceMenuOption[]>(serviceMenuOptions);
-  const [selectedOptionId, setSelectedOptionId] = useState<string>(options[0].id);
+  const [options, setOptions] =
+    useState<ServiceMenuOption[]>(serviceMenuOptions);
+
+  const [selectedOptionId, setSelectedOptionId] =
+    useState<number>(options[0].id);
+
   const [welcomeText, setWelcomeText] = useState(
     'Welcome to AINCURU Statutory Services! 🇮🇳\nWe assist businesses with certified MSME / Udyam registration, GST, and corporate statutory licenses with zero paperwork hassle.\n\nPlease select the service you wish to proceed with:'
   );
+
   const [isEditingWelcome, setIsEditingWelcome] = useState(false);
-  const [selectedMobileOption, setSelectedMobileOption] = useState<string>('udyam');
 
-  const selectedOpt = options.find(o => o.id === selectedOptionId) || options[0];
+  const [selectedMobileOption, setSelectedMobileOption] =
+    useState<string>('udyam');
 
-  const handleToggleStatus = (id: string) => {
-    setOptions(prev =>
-      prev.map(opt => {
+  const selectedOpt =
+    options.find((o) => o.id === selectedOptionId) || options[0];
+
+  const handleToggleStatus = (id: number) => {
+    setOptions((prev) =>
+      prev.map((opt) => {
         if (opt.id === id) {
           return {
             ...opt,
-            status: opt.status === 'available' ? 'planned' : opt.status === 'planned' ? 'disabled' : 'available',
+            status:
+              opt.status === 'available'
+                ? 'planned'
+                : opt.status === 'planned'
+                  ? 'disabled'
+                  : 'available',
           };
         }
+
         return opt;
       })
     );
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 380px', gap: 24 }}>
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: '1fr 380px',
+        gap: 24,
+      }}
+    >
       {/* Left: Configuration Panel */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
         {/* Welcome Message Configuration */}
         <Card>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              marginBottom: 12,
+            }}
+          >
             <div>
-              <h3 style={{ fontSize: 15, fontWeight: 600 }}>Automated Greeting & Header</h3>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-                The first response sent automatically when a new or returning customer contacts TAXLA on WhatsApp.
+              <h3 style={{ fontSize: 15, fontWeight: 600 }}>
+                Automated Greeting & Header
+              </h3>
+
+              <p
+                style={{
+                  fontSize: 13,
+                  color: 'var(--text-secondary)',
+                  marginTop: 2,
+                }}
+              >
+                The first response sent automatically when a new or returning
+                customer contacts TAXLA on WhatsApp.
               </p>
             </div>
+
             <Button
               variant={isEditingWelcome ? 'primary' : 'secondary'}
               size="sm"
@@ -56,9 +98,15 @@ export function ServiceMenuConfig() {
             <textarea
               className="input"
               rows={4}
-              style={{ width: '100%', fontFamily: 'inherit', fontSize: 13, padding: 12, lineHeight: 1.5 }}
+              style={{
+                width: '100%',
+                fontFamily: 'inherit',
+                fontSize: 13,
+                padding: 12,
+                lineHeight: 1.5,
+              }}
               value={welcomeText}
-              onChange={e => setWelcomeText(e.target.value)}
+              onChange={(e) => setWelcomeText(e.target.value)}
             />
           ) : (
             <div
@@ -89,12 +137,27 @@ export function ServiceMenuConfig() {
             }}
           >
             <div>
-              <h3 style={{ fontSize: 15, fontWeight: 600 }}>Configured Service Options</h3>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-                Planned services are visually distinguished and collect pre-launch enquiries.
+              <h3 style={{ fontSize: 15, fontWeight: 600 }}>
+                Configured Service Options
+              </h3>
+
+              <p
+                style={{
+                  fontSize: 13,
+                  color: 'var(--text-secondary)',
+                  marginTop: 2,
+                }}
+              >
+                Planned services are visually distinguished and collect
+                pre-launch enquiries.
               </p>
             </div>
-            <Button variant="secondary" size="sm" icon={<Plus size={14} />}>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Plus size={14} />}
+            >
               Add Service Option
             </Button>
           </div>
@@ -102,6 +165,7 @@ export function ServiceMenuConfig() {
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {options.map((opt, idx) => {
               const isSelected = opt.id === selectedOptionId;
+
               return (
                 <div
                   key={opt.id}
@@ -112,7 +176,9 @@ export function ServiceMenuConfig() {
                   style={{
                     padding: '14px 20px',
                     borderBottom: '1px solid var(--border)',
-                    background: isSelected ? 'var(--orange-tint)' : 'var(--white)',
+                    background: isSelected
+                      ? 'var(--orange-tint)'
+                      : 'var(--white)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 14,
@@ -125,8 +191,14 @@ export function ServiceMenuConfig() {
                       width: 28,
                       height: 28,
                       borderRadius: '50%',
-                      background: opt.status === 'available' ? 'var(--orange-tint-strong)' : 'var(--surface-3)',
-                      color: opt.status === 'available' ? 'var(--orange-deep)' : 'var(--text-muted)',
+                      background:
+                        opt.status === 'available'
+                          ? 'var(--orange-tint-strong)'
+                          : 'var(--surface-3)',
+                      color:
+                        opt.status === 'available'
+                          ? 'var(--orange-deep)'
+                          : 'var(--text-muted)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -138,8 +210,23 @@ export function ServiceMenuConfig() {
                   </div>
 
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{opt.title}</span>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 14,
+                          fontWeight: 600,
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        {opt.title}
+                      </span>
+
                       {opt.status === 'available' ? (
                         <Badge variant="success" size="sm">
                           Active & Automated
@@ -154,16 +241,38 @@ export function ServiceMenuConfig() {
                         </Badge>
                       )}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{opt.subtitle}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color: 'var(--text-secondary)',
+                        marginTop: 2,
+                      }}
+                    >
+                      {opt.subtitle}
+                    </div>
+
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: 'var(--text-muted)',
+                        marginTop: 4,
+                      }}
+                    >
                       Keywords: {opt.triggerKeywords.join(', ')}
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: 6,
+                      alignItems: 'center',
+                    }}
+                  >
                     <button
                       className="btn btn-ghost btn-sm"
-                      onClick={e => {
+                      onClick={(e) => {
                         e.stopPropagation();
                         handleToggleStatus(opt.id);
                       }}
@@ -171,7 +280,11 @@ export function ServiceMenuConfig() {
                     >
                       Cycle Status
                     </button>
-                    <ArrowUpDown size={14} style={{ color: 'var(--text-muted)' }} />
+
+                    <ArrowUpDown
+                      size={14}
+                      style={{ color: 'var(--text-muted)' }}
+                    />
                   </div>
                 </div>
               );
@@ -181,41 +294,100 @@ export function ServiceMenuConfig() {
 
         {/* Selected Option Detail Editor */}
         <Card>
-          <h4 style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>
+          <h4
+            style={{
+              fontSize: 14,
+              fontWeight: 600,
+              marginBottom: 12,
+            }}
+          >
             Option Configuration: {selectedOpt.title}
           </h4>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: 16,
+            }}
+          >
             <div>
-              <label style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+              <label
+                style={{
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: 'var(--text-secondary)',
+                  display: 'block',
+                  marginBottom: 4,
+                }}
+              >
                 Menu Display Label
               </label>
+
               <input
                 className="input"
                 value={selectedOpt.title}
-                onChange={e => {
+                onChange={(e) => {
                   const val = e.target.value;
-                  setOptions(prev => prev.map(o => (o.id === selectedOpt.id ? { ...o, title: val } : o)));
+
+                  setOptions((prev) =>
+                    prev.map((o) =>
+                      o.id === selectedOpt.id
+                        ? { ...o, title: val }
+                        : o
+                    )
+                  );
                 }}
               />
             </div>
+
             <div>
-              <label style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+              <label
+                style={{
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: 'var(--text-secondary)',
+                  display: 'block',
+                  marginBottom: 4,
+                }}
+              >
                 Sub-description (WhatsApp list row)
               </label>
+
               <input
                 className="input"
                 value={selectedOpt.subtitle}
-                onChange={e => {
+                onChange={(e) => {
                   const val = e.target.value;
-                  setOptions(prev => prev.map(o => (o.id === selectedOpt.id ? { ...o, subtitle: val } : o)));
+
+                  setOptions((prev) =>
+                    prev.map((o) =>
+                      o.id === selectedOpt.id
+                        ? { ...o, subtitle: val }
+                        : o
+                    )
+                  );
                 }}
               />
             </div>
           </div>
-          <div style={{ marginTop: 14, display: 'flex', gap: 12, alignItems: 'center' }}>
-            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Status:</span>
+
+          <div
+            style={{
+              marginTop: 14,
+              display: 'flex',
+              gap: 12,
+              alignItems: 'center',
+            }}
+          >
+            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              Status:
+            </span>
+
             <span style={{ fontSize: 13, fontWeight: 500 }}>
-              {selectedOpt.status === 'available' ? 'Available (Triggers Qualification)' : 'Planned (Captures Lead Only)'}
+              {selectedOpt.status === 'available'
+                ? 'Available (Triggers Qualification)'
+                : 'Planned (Captures Lead Only)'}
             </span>
           </div>
         </Card>
@@ -224,12 +396,30 @@ export function ServiceMenuConfig() {
       {/* Right: Live WhatsApp Phone Simulator */}
       <div>
         <div style={{ position: 'sticky', top: 20 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 10,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
               <Smartphone size={16} style={{ color: 'var(--orange)' }} />
               <span>WhatsApp Live Preview</span>
             </div>
-            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Customer View</span>
+
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              Customer View
+            </span>
           </div>
 
           {/* Phone Shell */}
@@ -256,15 +446,32 @@ export function ServiceMenuConfig() {
                 gap: 10,
               }}
             >
-              <TaxlaBotAvatar size={34} style={{ border: '1.5px solid #25D366' }} />
+              <TaxlaBotAvatar
+                size={34}
+                style={{ border: '1.5px solid #25D366' }}
+              />
+
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600 }}>TAXLA by AINCURU</div>
-                <div style={{ fontSize: 10, opacity: 0.85 }}>Verified Business Account · Online</div>
+                <div style={{ fontSize: 13, fontWeight: 600 }}>
+                  TAXLA by AINCURU
+                </div>
+
+                <div style={{ fontSize: 10, opacity: 0.85 }}>
+                  Verified Business Account · Online
+                </div>
               </div>
             </div>
 
             {/* Chat Body */}
-            <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}>
+            <div
+              style={{
+                padding: 16,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+                flex: 1,
+              }}
+            >
               {/* Customer Initial Message */}
               <div style={{ alignSelf: 'flex-end', maxWidth: '82%' }}>
                 <div
@@ -277,7 +484,15 @@ export function ServiceMenuConfig() {
                   }}
                 >
                   Hi, I want to register my business in India
-                  <div style={{ fontSize: 9, color: 'rgba(0,0,0,0.45)', textAlign: 'right', marginTop: 2 }}>
+
+                  <div
+                    style={{
+                      fontSize: 9,
+                      color: 'rgba(0,0,0,0.45)',
+                      textAlign: 'right',
+                      marginTop: 2,
+                    }}
+                  >
                     14:30 · ✓✓
                   </div>
                 </div>
@@ -295,20 +510,34 @@ export function ServiceMenuConfig() {
                     lineHeight: 1.45,
                   }}
                 >
-                  <div style={{ whiteSpace: 'pre-line', marginBottom: 10 }}>{welcomeText}</div>
+                  <div style={{ whiteSpace: 'pre-line', marginBottom: 10 }}>
+                    {welcomeText}
+                  </div>
 
                   {/* Interactive Buttons / Options in WhatsApp */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-                    {options.map(opt => {
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                      marginTop: 8,
+                    }}
+                  >
+                    {options.map((opt) => {
                       const isChosen = selectedMobileOption === opt.code;
+
                       return (
                         <button
                           key={opt.id}
                           onClick={() => setSelectedMobileOption(opt.code)}
                           style={{
                             padding: '8px 10px',
-                            background: isChosen ? 'var(--orange-tint)' : '#F7F5F2',
-                            border: isChosen ? '1px solid var(--orange)' : '1px solid #E2DCD5',
+                            background: isChosen
+                              ? 'var(--orange-tint)'
+                              : '#F7F5F2',
+                            border: isChosen
+                              ? '1px solid var(--orange)'
+                              : '1px solid #E2DCD5',
                             borderRadius: '8px',
                             textAlign: 'left',
                             cursor: 'pointer',
@@ -318,17 +547,47 @@ export function ServiceMenuConfig() {
                           }}
                         >
                           <div>
-                            <div style={{ fontSize: 11, fontWeight: 600, color: isChosen ? 'var(--orange-deep)' : '#242424' }}>
+                            <div
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 600,
+                                color: isChosen
+                                  ? 'var(--orange-deep)'
+                                  : '#242424',
+                              }}
+                            >
                               {opt.title}
                             </div>
-                            <div style={{ fontSize: 10, color: '#686868' }}>{opt.subtitle}</div>
+
+                            <div style={{ fontSize: 10, color: '#686868' }}>
+                              {opt.subtitle}
+                            </div>
                           </div>
+
                           {opt.status === 'available' ? (
-                            <span style={{ fontSize: 9, padding: '2px 6px', background: '#E6F4EE', color: '#218653', borderRadius: 4, fontWeight: 500 }}>
+                            <span
+                              style={{
+                                fontSize: 9,
+                                padding: '2px 6px',
+                                background: '#E6F4EE',
+                                color: '#218653',
+                                borderRadius: 4,
+                                fontWeight: 500,
+                              }}
+                            >
                               Instant
                             </span>
                           ) : (
-                            <span style={{ fontSize: 9, padding: '2px 6px', background: '#FBF3E0', color: '#B7791F', borderRadius: 4, fontWeight: 500 }}>
+                            <span
+                              style={{
+                                fontSize: 9,
+                                padding: '2px 6px',
+                                background: '#FBF3E0',
+                                color: '#B7791F',
+                                borderRadius: 4,
+                                fontWeight: 500,
+                              }}
+                            >
                               Waitlist
                             </span>
                           )}
@@ -337,7 +596,14 @@ export function ServiceMenuConfig() {
                     })}
                   </div>
 
-                  <div style={{ fontSize: 9, color: 'rgba(0,0,0,0.45)', textAlign: 'right', marginTop: 8 }}>
+                  <div
+                    style={{
+                      fontSize: 9,
+                      color: 'rgba(0,0,0,0.45)',
+                      textAlign: 'right',
+                      marginTop: 8,
+                    }}
+                  >
                     14:31
                   </div>
                 </div>
@@ -355,8 +621,17 @@ export function ServiceMenuConfig() {
                   }}
                 >
                   Selected:{' '}
-                  {options.find(o => o.code === selectedMobileOption)?.title || '1. MSME / Udyam Registration'}
-                  <div style={{ fontSize: 9, color: 'rgba(0,0,0,0.45)', textAlign: 'right', marginTop: 2 }}>
+                  {options.find((o) => o.code === selectedMobileOption)
+                    ?.title || '1. MSME / Udyam Registration'}
+
+                  <div
+                    style={{
+                      fontSize: 9,
+                      color: 'rgba(0,0,0,0.45)',
+                      textAlign: 'right',
+                      marginTop: 2,
+                    }}
+                  >
                     14:31 · ✓✓
                   </div>
                 </div>
@@ -375,22 +650,59 @@ export function ServiceMenuConfig() {
                 >
                   {selectedMobileOption === 'udyam' ? (
                     <div>
-                      <span style={{ fontWeight: 600, color: 'var(--orange-deep)' }}>
+                      <span
+                        style={{
+                          fontWeight: 600,
+                          color: 'var(--orange-deep)',
+                        }}
+                      >
                         MSME Qualification Initiated:
                       </span>
-                      <p style={{ marginTop: 4, fontSize: 11, color: '#444' }}>
-                        Starting 4 quick statutory qualification checks (Aadhaar OTP, PAN validity, business activity)...
+
+                      <p
+                        style={{
+                          marginTop: 4,
+                          fontSize: 11,
+                          color: '#444',
+                        }}
+                      >
+                        Starting 4 quick statutory qualification checks
+                        (Aadhaar OTP, PAN validity, business activity)...
                       </p>
                     </div>
                   ) : (
                     <div>
-                      <span style={{ fontWeight: 600, color: 'var(--warning)' }}>Planned Service Notice:</span>
-                      <p style={{ marginTop: 4, fontSize: 11, color: '#444' }}>
-                        Thank you for your interest! An AINCURU specialist will contact you shortly regarding GST registration timelines.
+                      <span
+                        style={{
+                          fontWeight: 600,
+                          color: 'var(--warning)',
+                        }}
+                      >
+                        Planned Service Notice:
+                      </span>
+
+                      <p
+                        style={{
+                          marginTop: 4,
+                          fontSize: 11,
+                          color: '#444',
+                        }}
+                      >
+                        Thank you for your interest! An AINCURU specialist
+                        will contact you shortly regarding GST registration
+                        timelines.
                       </p>
                     </div>
                   )}
-                  <div style={{ fontSize: 9, color: 'rgba(0,0,0,0.45)', textAlign: 'right', marginTop: 4 }}>
+
+                  <div
+                    style={{
+                      fontSize: 9,
+                      color: 'rgba(0,0,0,0.45)',
+                      textAlign: 'right',
+                      marginTop: 4,
+                    }}
+                  >
                     14:32
                   </div>
                 </div>

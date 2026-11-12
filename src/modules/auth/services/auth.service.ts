@@ -43,11 +43,11 @@ export const authService = {
     } catch {
       // Mock fallback for development
       const mockUser: User = {
-        id: 'emp-dev-01',
+        id: 1,
         email: credentials.email || 'officer@taxla.in',
         fullName: 'Operations Officer',
         role: 'employee',
-        tenantId: 'tenant-default',
+        tenantId: 1,
       };
       const mockToken = 'mock-jwt-token-' + Date.now();
       setAuthToken(mockToken);
