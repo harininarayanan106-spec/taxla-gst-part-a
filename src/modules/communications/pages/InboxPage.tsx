@@ -15,7 +15,7 @@ import { ENABLE_PROCESSING_QUEUE } from '@/config/features';
 export function InboxPage() {
   const navigate = useNavigate();
   const [convList] = useState<Conversation[]>(conversations);
-  const [selected, setSelected] = useState<string | null>(conversations[0]?.id || null);
+  const [selected, setSelected] = useState<number | null>(conversations[0]?.id ?? null);
   const [messagesList, setMessagesList] = useState<Message[]>(initialMessages);
   const [composerText, setComposerText] = useState('');
   const [missingDrawerOpen, setMissingDrawerOpen] = useState(false);
@@ -28,7 +28,7 @@ export function InboxPage() {
   const handleSendMessage = () => {
     if (!composerText.trim() || !selected) return;
     const newMsg: Message = {
-      id: `m-${Date.now()}`,
+      id: Date.now() * 10 + messagesList.length,
       conversationId: selected,
       direction: 'out',
       senderType: 'employee',
@@ -44,7 +44,7 @@ export function InboxPage() {
   const handleSimulateDocumentDrop = () => {
     if (!selected) return;
     const docMsg: Message = {
-      id: `m-drop-${Date.now()}`,
+      id: Date.now() * 10 + messagesList.length,
       conversationId: selected,
       direction: 'in',
       senderType: 'customer',
@@ -63,7 +63,7 @@ export function InboxPage() {
 
   const mockIssues: MissingIssue[] = [
     {
-      id: 'iss-1',
+      id: 1,
       type: 'field',
       title: 'Plant & Machinery Investment',
       reason: 'Mandatory statutory declaration for MSME classification',
@@ -71,7 +71,7 @@ export function InboxPage() {
       selected: true,
     },
     {
-      id: 'iss-2',
+      id: 2,
       type: 'field',
       title: 'Turnover (Previous FY)',
       reason: 'Mandatory statutory declaration for MSME classification',
@@ -538,7 +538,7 @@ export function InboxPage() {
       {/* Request Information Drawer */}
       {missingDrawerOpen && conv && (
         <RequestInformationDrawer
-          appRef={application?.ref || conv.applicationId || 'TX-NEW'}
+          appRef={application?.ref || (conv.applicationId ? String(conv.applicationId) : 'TX-NEW')}
           customerName={conv.name}
           customerPhone={conv.phone}
           issues={mockIssues}
@@ -546,7 +546,7 @@ export function InboxPage() {
           onSuccess={(sentMsg) => {
             setMissingDrawerOpen(false);
             const newMsg: Message = {
-              id: `m-req-${Date.now()}`,
+              id: Date.now() * 10 + messagesList.length,
               conversationId: conv.id,
               direction: 'out',
               senderType: 'employee',

@@ -1,9 +1,9 @@
+
 /**
  * Canonical TAXLA API Contracts
  * Shared type definitions across React Frontend, FastAPI Backend, and Automation Workers
  */
 
-export type UUID = string;
 export type ISODateString = string;
 
 // Identity & Tenancy
@@ -17,7 +17,7 @@ export interface UserContract {
 }
 
 export interface OrganizationContract {
-  id: UUID;
+  id: number;
   name: string;
   slug: string;
   status: 'active' | 'suspended';
@@ -26,8 +26,8 @@ export interface OrganizationContract {
 
 // CRM
 export interface CustomerContract {
-  id: UUID;
-  organization_id: UUID;
+  id: number;
+  organization_id: number;
   name: string;
   business: string;
   phone: string;
@@ -40,8 +40,8 @@ export interface CustomerContract {
 }
 
 export interface LeadContract {
-  id: UUID;
-  organization_id: UUID;
+  id: number;
+  organization_id: number;
   name: string;
   business?: string;
   phone: string;
@@ -50,7 +50,7 @@ export interface LeadContract {
   source: string;
   status: 'new' | 'contacted' | 'qualified' | 'unqualified' | 'converted';
   assigned_to_user_id?: number;
-  customer_id?: UUID;
+  customer_id?: number;
   created_at: ISODateString;
 }
 
@@ -79,11 +79,11 @@ export type ApplicationStage =
   | 'submission_unknown';
 
 export interface ApplicationContract {
-  id: UUID;
-  organization_id: UUID;
+  id: number;
+  organization_id: number;
   application_number: string;
-  customer_id: UUID;
-  lead_id?: UUID;
+  customer_id: number;
+  lead_id?: number;
   service_code: string;
   service_version: string;
   stage: ApplicationStage;
@@ -106,8 +106,8 @@ export type FieldVerificationState =
   | 'not_applicable';
 
 export interface ApplicationFieldValueContract {
-  id: UUID;
-  application_id: UUID;
+  id: number;
+  application_id: number;
   field_key: string;
   value: unknown;
   verification_state: FieldVerificationState;
@@ -118,8 +118,8 @@ export interface ApplicationFieldValueContract {
 
 // Documents & Intelligence
 export interface DocumentContract {
-  id: UUID;
-  application_id: UUID;
+  id: number;
+  application_id: number;
   original_filename: string;
   storage_key: string;
   mime_type: string;
@@ -131,8 +131,8 @@ export interface DocumentContract {
 }
 
 export interface ExtractionCandidateContract {
-  id: UUID;
-  document_id: UUID;
+  id: number;
+  document_id: number;
   field_key: string;
   raw_value: string;
   normalized_value: string;
@@ -145,8 +145,8 @@ export interface ExtractionCandidateContract {
 
 // Review & Immutable Snapshots
 export interface ApprovedSnapshotContract {
-  id: UUID;
-  application_id: UUID;
+  id: number;
+  application_id: number;
   snapshot_version: number;
   application_revision: number;
   service_version: string;
@@ -158,9 +158,9 @@ export interface ApprovedSnapshotContract {
 
 // Workflow & Checkpoints
 export interface WorkflowRunContract {
-  id: UUID;
-  application_id: UUID;
-  approved_snapshot_id: UUID;
+  id: number;
+  application_id: number;
+  approved_snapshot_id: number;
   status: 'queued' | 'running' | 'checkpoint_waiting' | 'completed' | 'failed' | 'unknown_outcome';
   current_step: string;
   retry_count: number;
@@ -169,8 +169,8 @@ export interface WorkflowRunContract {
 }
 
 export interface HumanCheckpointContract {
-  id: UUID;
-  workflow_run_id: UUID;
+  id: number;
+  workflow_run_id: number;
   checkpoint_type: 'captcha' | 'otp' | 'manual_review' | 'upload_required';
   instructions: string;
   assigned_to_user_id?: number;
@@ -178,4 +178,3 @@ export interface HumanCheckpointContract {
   created_at: ISODateString;
   completed_at?: ISODateString;
 }
-

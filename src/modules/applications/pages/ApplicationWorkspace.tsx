@@ -19,7 +19,11 @@ export function ApplicationWorkspace() {
   const navigate = useNavigate();
   const [tab, setTab] = useState('overview');
 
-  const app = getApplication(applicationId);
+  const numericApplicationId = applicationId ? Number(applicationId) : NaN;
+  const app =
+    Number.isInteger(numericApplicationId) && numericApplicationId > 0
+      ? getApplication(numericApplicationId)
+      : undefined;
 
   if (!app) {
     return (
@@ -98,7 +102,7 @@ export function ApplicationWorkspace() {
               size="sm"
               icon={<ArrowRight size={16} />}
               onClick={() => {
-                if (app.id === 'a3') navigate(`/applications/${app.id}/auto-fill-review`);
+                if (app.id === 3) navigate(`/applications/${app.id}/auto-fill-review`);
                 else navigate(`/applications/${app.id}/requirements`);
               }}
             >

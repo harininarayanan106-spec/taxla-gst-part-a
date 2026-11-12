@@ -1,9 +1,9 @@
 export interface User {
-  id: string;
+  id: number;
   email: string;
   fullName: string;
   role: 'super_admin' | 'admin' | 'employee' | 'client';
-  tenantId: string;
+  tenantId: number;
 }
 
 export interface LoginCredentials {
@@ -42,4 +42,3 @@ export interface AuthState {
   user: User | null;
   token: string | null;
 }
-

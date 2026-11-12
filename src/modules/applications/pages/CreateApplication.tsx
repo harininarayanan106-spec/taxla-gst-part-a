@@ -7,10 +7,10 @@ import { customers, services, getEmployee, employees, addApplicationAsync, addCu
 export function CreateApplication() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
-  const [customerId, setCustomerId] = useState('');
+  const [customerId, setCustomerId] = useState<number | null>(null);
   const [serviceCode, setServiceCode] = useState('udyam');
   const [title, setTitle] = useState('');
-  const [assignee, setAssignee] = useState('e1');
+  const [assignee, setAssignee] = useState<number | null>(employees[0]?.id ?? null);
   const [priority, setPriority] = useState<'low' | 'medium' | 'high'>('medium');
   const [mode, setMode] = useState('manual');
   const [search, setSearch] = useState('');
@@ -73,10 +73,10 @@ export function CreateApplication() {
     setIsSubmitting(true);
     try {
       const newApp = await addApplicationAsync({
-        customerId,
+        customerId: customerId ?? undefined,
         service: selectedService?.name || 'MSME / Udyam Registration',
         priority,
-        assignedTo: assignee,
+        assignedTo: assignee ?? undefined,
         stage: 'draft',
         sourceChannel: 'Direct',
         collectionMethod: 'hybrid',
@@ -189,6 +189,8 @@ export function CreateApplication() {
                         <div
                           key={c.id}
                           onClick={() => setCustomerId(c.id)}
+                          role="button"
+                          tabIndex={0}
                           style={{
                             padding: 12,
                             border: `2px solid ${customerId === c.id ? 'var(--orange)' : 'var(--border)'}`,
@@ -254,7 +256,7 @@ export function CreateApplication() {
                   <input className="input" value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Udyam for Kumar Enterprises" />
                 </Field>
                 <Field label="Assigned employee" required>
-                  <select className="select" value={assignee} onChange={e => setAssignee(e.target.value)}>
+                  <select className="select" value={assignee ?? ''} onChange={e => setAssignee(e.target.value ? Number(e.target.value) : null)}>
                     {employees.filter(e => e.status === 'active').map(e => <option key={e.id} value={e.id}>{e.name} — {e.role}</option>)}
                   </select>
                 </Field>
@@ -284,7 +286,7 @@ export function CreateApplication() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <SummaryRow label="Customer" value={selectedCustomer ? `${selectedCustomer.name} — ${selectedCustomer.business}` : '—'} />
                 <SummaryRow label="Service" value={selectedService?.name ?? '—'} />
-                <SummaryRow label="Assigned to" value={getEmployee(assignee)?.name ?? '—'} />
+                <SummaryRow label="Assigned to" value={getEmployee(assignee ?? undefined)?.name ?? '—'} />
                 <SummaryRow label="Priority" value={priority} />
                 <SummaryRow label="Processing mode" value={mode} />
               </div>
@@ -320,7 +322,7 @@ export function CreateApplication() {
             </div>
             <div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>Assignment</div>
-              <div style={{ fontSize: 13 }}>{getEmployee(assignee)?.name ?? '—'}</div>
+              <div style={{ fontSize: 13 }}>{getEmployee(assignee ?? undefined)?.name ?? '—'}</div>
             </div>
           </div>
         </Card>

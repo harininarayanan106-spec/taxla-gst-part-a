@@ -9,7 +9,10 @@ import { ENABLE_WHATSAPP, ENABLE_PROCESSING_QUEUE } from '../../../config/featur
 export function CustomerProfile() {
   const { customerId } = useParams();
   const navigate = useNavigate();
-  const customer = customers.find(c => c.id === customerId);
+  const numericCustomerId = customerId ? Number(customerId) : NaN;
+  const customer = Number.isInteger(numericCustomerId)
+    ? customers.find(c => c.id === numericCustomerId)
+    : undefined;
 
   if (!customer) {
     return (

@@ -12,7 +12,10 @@ import { ENABLE_WHATSAPP } from '../../../config/features';
 export function LeadDetails() {
   const { leadId } = useParams();
   const navigate = useNavigate();
-  const lead = leads.find(l => l.id === leadId);
+  const numericLeadId = leadId ? Number(leadId) : NaN;
+  const lead = Number.isInteger(numericLeadId)
+    ? leads.find(l => l.id === numericLeadId)
+    : undefined;
 
   if (!lead) {
     return (

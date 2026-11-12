@@ -11,12 +11,15 @@ export const applicationsService = {
     }
   },
 
-  async getApplicationById(id: string): Promise<StatutoryApplication | undefined> {
+  async getApplicationById(
+    id: number
+  ): Promise<StatutoryApplication | undefined> {
     try {
       return await apiClient<StatutoryApplication>(`/applications/${id}`);
     } catch {
-      return (mockApps as unknown as StatutoryApplication[]).find(a => a.id === id);
+      return (mockApps as unknown as StatutoryApplication[]).find(
+        (application) => application.id === id
+      );
     }
   },
 };
-

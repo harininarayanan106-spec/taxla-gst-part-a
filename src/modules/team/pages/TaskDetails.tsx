@@ -7,7 +7,10 @@ import { tasks, getEmployee, getApplication } from '../../../data/mockData';
 export function TaskDetails() {
   const { taskId } = useParams();
   const navigate = useNavigate();
-  const task = tasks.find(t => t.id === taskId);
+  const numericTaskId = taskId ? Number(taskId) : NaN;
+  const task = Number.isInteger(numericTaskId)
+    ? tasks.find(t => t.id === numericTaskId)
+    : undefined;
 
   if (!task) {
     return (

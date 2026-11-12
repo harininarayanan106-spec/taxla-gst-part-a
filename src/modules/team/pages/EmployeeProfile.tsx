@@ -7,7 +7,10 @@ import { getEmployee, applications, getCustomer, tasks } from '../../../data/moc
 export function EmployeeProfile() {
   const { employeeId } = useParams();
   const [tab, setTab] = useState('overview');
-  const emp = getEmployee(employeeId);
+  const numericEmployeeId = employeeId ? Number(employeeId) : NaN;
+  const emp = getEmployee(
+    Number.isInteger(numericEmployeeId) ? numericEmployeeId : undefined
+  );
   const empApps = applications.filter(a => a.assignedTo === emp.id);
   const empTasks = tasks.filter(t => t.assignee === emp.id);
   const assignedAppsCount = empApps.length;

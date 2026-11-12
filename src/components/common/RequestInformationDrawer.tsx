@@ -1,11 +1,15 @@
+
 import { useState } from 'react';
 import {
-  X, Send, Smartphone, AlertTriangle
+  X,
+  Send,
+  Smartphone,
+  AlertTriangle,
 } from 'lucide-react';
 import { Button, Badge } from '../../components/ui';
 
 export type MissingIssue = {
-  id: string;
+  id: number;
   type: 'field' | 'document' | 'conflict' | 'unreadable';
   title: string;
   reason: string;
@@ -28,8 +32,12 @@ export function RequestInformationDrawer({
   onClose: () => void;
   onSuccess: (sentMessage: string) => void;
 }) {
-  const selectedIssues = issues.filter(i => i.selected);
-  const [templateKey, setTemplateKey] = useState<string>('missing_bank_and_investment');
+  const selectedIssues = issues.filter((issue) => issue.selected);
+
+  const [templateKey, setTemplateKey] = useState<string>(
+    'missing_bank_and_investment'
+  );
+
   const [customText, setCustomText] = useState<string>(
     `Hello ${customerName}! 👋
 
@@ -42,10 +50,14 @@ Regarding your MSME / Udyam Registration (Ref: *${appRef}*), our operations team
   );
 
   const [isSending, setIsSending] = useState<boolean>(false);
-  const [deliveryStatus, setDeliveryStatus] = useState<'draft' | 'sent' | 'delivered'>('draft');
+
+  const [deliveryStatus, setDeliveryStatus] = useState<
+    'draft' | 'sent' | 'delivered'
+  >('draft');
 
   const handleTemplateChange = (key: string) => {
     setTemplateKey(key);
+
     if (key === 'missing_bank_and_investment') {
       setCustomText(
         `Hello ${customerName}! 👋\n\nRegarding your MSME Registration (*${appRef}*), we need 2 details:\n1. Total Plant & Machinery Investment (₹)\n2. Previous Year Turnover (₹)\n\nPlease reply directly here on WhatsApp!`
@@ -63,9 +75,11 @@ Regarding your MSME / Udyam Registration (Ref: *${appRef}*), our operations team
 
   const handleSend = () => {
     setIsSending(true);
+
     setTimeout(() => {
       setIsSending(false);
       setDeliveryStatus('delivered');
+
       setTimeout(() => {
         onSuccess(customText);
       }, 700);
@@ -95,7 +109,7 @@ Regarding your MSME / Udyam Registration (Ref: *${appRef}*), our operations team
           flexDirection: 'column',
           overflowY: 'auto',
         }}
-        onClick={e => e.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
       >
         {/* Drawer Header */}
         <div
@@ -109,33 +123,90 @@ Regarding your MSME / Udyam Registration (Ref: *${appRef}*), our operations team
           }}
         >
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
               <Badge variant="orange" size="sm">
                 Targeted Request
               </Badge>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{appRef}</span>
+
+              <span
+                style={{
+                  fontSize: 12,
+                  color: 'var(--text-muted)',
+                }}
+              >
+                {appRef}
+              </span>
             </div>
-            <h3 style={{ fontSize: 17, fontWeight: 700, marginTop: 4 }}>
+
+            <h3
+              style={{
+                fontSize: 17,
+                fontWeight: 700,
+                marginTop: 4,
+              }}
+            >
               Request Missing Information from Customer
             </h3>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-              Customer: <strong>{customerName}</strong> ({customerPhone}) · Outbound via WhatsApp Business API
+
+            <div
+              style={{
+                fontSize: 12,
+                color: 'var(--text-secondary)',
+                marginTop: 2,
+              }}
+            >
+              Customer: <strong>{customerName}</strong> ({customerPhone}) ·
+              Outbound via WhatsApp Business API
             </div>
           </div>
-          <button className="btn btn-ghost btn-sm" onClick={onClose} title="Close">
+
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={onClose}
+            title="Close"
+          >
             <X size={18} />
           </button>
         </div>
 
         {/* Drawer Body */}
-        <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20, flex: 1 }}>
+        <div
+          style={{
+            padding: 24,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 20,
+            flex: 1,
+          }}
+        >
           {/* Selected Outstanding Items */}
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 8 }}>
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
+                textTransform: 'uppercase',
+                marginBottom: 8,
+              }}
+            >
               Selected Missing Items ({selectedIssues.length})
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {selectedIssues.map(issue => (
+
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+              }}
+            >
+              {selectedIssues.map((issue) => (
                 <div
                   key={issue.id}
                   style={{
@@ -148,11 +219,36 @@ Regarding your MSME / Udyam Registration (Ref: *${appRef}*), our operations team
                     justifyContent: 'space-between',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <AlertTriangle size={14} style={{ color: 'var(--warning)' }} />
-                    <span style={{ fontSize: 12, fontWeight: 600 }}>{issue.title}</span>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <AlertTriangle
+                      size={14}
+                      style={{ color: 'var(--warning)' }}
+                    />
+
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {issue.title}
+                    </span>
                   </div>
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{issue.reason}</span>
+
+                  <span
+                    style={{
+                      fontSize: 11,
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    {issue.reason}
+                  </span>
                 </div>
               ))}
             </div>
@@ -160,40 +256,89 @@ Regarding your MSME / Udyam Registration (Ref: *${appRef}*), our operations team
 
           {/* Template Selector */}
           <div>
-            <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6, display: 'block' }}>
+            <label
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                color: 'var(--text-primary)',
+                marginBottom: 6,
+                display: 'block',
+              }}
+            >
               Select WhatsApp Statutory Message Template
             </label>
+
             <select
               className="select"
               value={templateKey}
-              onChange={e => handleTemplateChange(e.target.value)}
-              style={{ width: '100%', height: 36 }}
+              onChange={(event) =>
+                handleTemplateChange(event.target.value)
+              }
+              style={{
+                width: '100%',
+                height: 36,
+              }}
             >
-              <option value="missing_bank_and_investment">Missing Investment & Turnover (Udyam Statutory)</option>
-              <option value="unreadable_document">Unreadable / Blurry Document Scan Request</option>
-              <option value="custom">Custom Formal Follow-up</option>
+              <option value="missing_bank_and_investment">
+                Missing Investment & Turnover (Udyam Statutory)
+              </option>
+
+              <option value="unreadable_document">
+                Unreadable / Blurry Document Scan Request
+              </option>
+
+              <option value="custom">
+                Custom Formal Follow-up
+              </option>
             </select>
           </div>
 
           {/* Editable Message Text */}
           <div>
-            <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6, display: 'block' }}>
+            <label
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                color: 'var(--text-primary)',
+                marginBottom: 6,
+                display: 'block',
+              }}
+            >
               Message Text (Editable)
             </label>
+
             <textarea
               className="input"
               rows={5}
-              style={{ width: '100%', fontSize: 12, lineHeight: 1.5, fontFamily: 'inherit' }}
+              style={{
+                width: '100%',
+                fontSize: 12,
+                lineHeight: 1.5,
+                fontFamily: 'inherit',
+              }}
               value={customText}
-              onChange={e => setCustomText(e.target.value)}
+              onChange={(event) => setCustomText(event.target.value)}
             />
           </div>
 
           {/* Live Mobile WhatsApp Bubble Preview */}
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Smartphone size={14} /> WhatsApp Customer Preview
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
+                textTransform: 'uppercase',
+                marginBottom: 8,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Smartphone size={14} />
+              WhatsApp Customer Preview
             </div>
+
             <div
               style={{
                 background: '#EFEAE2',
@@ -214,7 +359,15 @@ Regarding your MSME / Udyam Registration (Ref: *${appRef}*), our operations team
                 }}
               >
                 {customText}
-                <div style={{ fontSize: 9, color: 'rgba(0,0,0,0.45)', textAlign: 'right', marginTop: 6 }}>
+
+                <div
+                  style={{
+                    fontSize: 9,
+                    color: 'rgba(0,0,0,0.45)',
+                    textAlign: 'right',
+                    marginTop: 6,
+                  }}
+                >
                   Now · Outbound
                 </div>
               </div>
@@ -233,20 +386,35 @@ Regarding your MSME / Udyam Registration (Ref: *${appRef}*), our operations team
             alignItems: 'center',
           }}
         >
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+          <span
+            style={{
+              fontSize: 12,
+              color: 'var(--text-muted)',
+            }}
+          >
             Only unconfirmed items will be requested.
           </span>
+
           <div style={{ display: 'flex', gap: 10 }}>
-            <Button variant="secondary" onClick={onClose} disabled={isSending}>
+            <Button
+              variant="secondary"
+              onClick={onClose}
+              disabled={isSending}
+            >
               Cancel
             </Button>
+
             <Button
               variant="primary"
               icon={<Send size={14} />}
               onClick={handleSend}
               disabled={isSending}
             >
-              {isSending ? 'Dispatching...' : deliveryStatus === 'delivered' ? 'Delivered!' : 'Send Request via WhatsApp'}
+              {isSending
+                ? 'Dispatching...'
+                : deliveryStatus === 'delivered'
+                  ? 'Delivered!'
+                  : 'Send Request via WhatsApp'}
             </Button>
           </div>
         </div>

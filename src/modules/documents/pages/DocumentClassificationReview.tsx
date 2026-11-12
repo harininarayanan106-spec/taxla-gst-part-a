@@ -12,7 +12,10 @@ import { ENABLE_PROCESSING_QUEUE } from '../../../config/features';
 export function DocumentClassificationReview() {
   const { docId } = useParams();
   const navigate = useNavigate();
-  const doc = processingQueueDocuments.find(d => d.id === docId);
+  const numericDocId = docId ? Number(docId) : NaN;
+  const doc = Number.isInteger(numericDocId)
+    ? processingQueueDocuments.find(d => d.id === numericDocId)
+    : undefined;
 
   if (!doc) {
     return (

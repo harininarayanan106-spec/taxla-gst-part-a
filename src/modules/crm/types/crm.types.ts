@@ -1,5 +1,5 @@
 export interface Lead {
-  id: string;
+  id: number;
   name: string;
   phone: string;
   email?: string;
@@ -10,7 +10,7 @@ export interface Lead {
 }
 
 export interface Customer {
-  id: string;
+  id: number;
   name: string;
   phone: string;
   email: string;
@@ -21,11 +21,10 @@ export interface Customer {
 }
 
 export interface FollowUp {
-  id: string;
-  leadId: string;
+  id: number;
+  leadId: number;
   leadName: string;
   scheduledAt: string;
   notes: string;
   completed: boolean;
 }
-
