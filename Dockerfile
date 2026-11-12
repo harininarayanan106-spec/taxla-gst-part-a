@@ -5,7 +5,7 @@ WORKDIR /app
 
 # Install dependencies first for Docker layer caching
 COPY package*.json ./
-RUN npm ci --prefer-offline || npm install
+RUN npm ci --prefer-offline --ignore-scripts || npm install --ignore-scripts
 
 # Copy application source files
 COPY . .
