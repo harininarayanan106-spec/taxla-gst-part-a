@@ -1,6 +1,13 @@
+
 import { createContext, useContext, type ReactNode } from 'react';
 import { useAuth } from '@/modules/auth';
 import type { User, LoginCredentials } from '@/modules/auth';
+
+export type UserRole =
+  | 'Admin'
+  | 'Operation lead'
+  | 'Reviwer'
+  | 'Assosiate';
 
 interface AuthContextType {
   user: User | null;
@@ -14,14 +21,20 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const auth = useAuth();
-  return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
+
+  return (
+    <AuthContext.Provider value={auth}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuthContext(): AuthContextType {
   const context = useContext(AuthContext);
+
   if (!context) {
     throw new Error('useAuthContext must be used within an AuthProvider');
   }
+
   return context;
 }
-

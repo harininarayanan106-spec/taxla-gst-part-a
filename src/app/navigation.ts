@@ -99,6 +99,11 @@ export const navSections: NavSection[] = [
     items: [
       { label: 'Integrations', path: '/admin/integrations', icon: Plug },
       { label: 'Users & Roles', path: '/admin/users', icon: Users },
+      {
+      label: 'Employee Management',
+      path: '/admin/employee-management',
+      icon: Briefcase,
+      },
       { label: 'Settings', path: '/admin/settings', icon: Settings },
       { label: 'Security & Retention', path: '/admin/security', icon: ShieldCheck },
       { label: 'Audit Logs', path: '/admin/audit', icon: ScrollText },

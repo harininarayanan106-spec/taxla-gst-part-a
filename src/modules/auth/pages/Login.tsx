@@ -13,9 +13,11 @@ import {
 
 import { Button } from '../../../components/ui';
 import { BrandLogo, LOGO_SQUARE } from '../../../components/BrandLogo';
+import { useAuthContext } from '@/context/AuthContext';
 
 export function Login() {
   const navigate = useNavigate();
+  const { login } = useAuthContext();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,76 +40,20 @@ export function Login() {
     setLoading(true);
 
     try {
-      const response = await fetch(
-        'http://localhost:8000/api/v1/auth/login',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            email: normalizedEmail,
-            password: password,
-          }),
-        }
-      );
+      // Use centralized authentication service.
+      // This stores the token and correctly mapped user details.
+      const response = await login({
+        email: normalizedEmail,
+        password,
+      });
 
-      const data = await response.json();
-
-      // Handle unsuccessful authentication.
-      if (!response.ok) {
-        if (response.status === 401) {
-          throw new Error(
-            'Invalid email or password. Please try again.'
-          );
-        }
-
-        if (response.status === 403) {
-          throw new Error(
-            'Your account does not have permission to sign in.'
-          );
-        }
-
-        throw new Error(
-          typeof data.detail === 'string'
-            ? data.detail
-            : 'Unable to sign in. Please try again.'
-        );
-      }
-
-      // Validate the authentication response.
-      if (
-        !data ||
-        typeof data.token !== 'string' ||
-        !data.token.trim() ||
-        !data.user ||
-        data.user.is_active !== true
-      ) {
-        throw new Error(
-          'Invalid authentication response from server.'
-        );
-      }
-
-      // Store token and authenticated user.
-      localStorage.setItem(
-        'taxla_auth_token',
-        data.token
-      );
-
-      localStorage.setItem(
-        'taxla_user',
-        JSON.stringify(data.user)
-      );
+      console.log('Authenticated user:', response.user);
 
       // Navigate only after successful authentication.
       navigate('/dashboard', { replace: true });
 
     } catch (err) {
       console.error('Login error:', err);
-
-      // Remove any stale authentication data after failure.
-      localStorage.removeItem('taxla_auth_token');
-      localStorage.removeItem('taxla_user');
 
       if (err instanceof TypeError) {
         setError(
@@ -416,14 +362,8 @@ export function Login() {
                   Password
                 </label>
 
-                <Link
-                  to="/login"
-                  style={{
-                    fontSize: 13,
-                    color: 'var(--orange-deep)',
-                  }}
-                >
-                  Forgot password?
+                <Link to="/change-password" state={{ email: email.trim().toLowerCase() }} style={{ fontSize: 13, color: 'var(--orange-deep)',}}>
+                Forgot password?
                 </Link>
               </div>
 
@@ -455,7 +395,9 @@ export function Login() {
                 <button
                   type="button"
                   onClick={() => setShowPw(!showPw)}
-                  aria-label={showPw ? 'Hide password' : 'Show password'}
+                  aria-label={
+                    showPw ? 'Hide password' : 'Show password'
+                  }
                   style={{
                     position: 'absolute',
                     right: 8,

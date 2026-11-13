@@ -1,15 +1,21 @@
+
+export type UserRole =
+  | 'Admin'
+  | 'Associate'
+  | 'Operational Lead'
+  | 'Reviewer';
+
 export interface User {
   id: number;
   email: string;
   fullName: string;
-  role: 'super_admin' | 'admin' | 'employee' | 'client';
+  role: UserRole;
   tenantId: number;
 }
 
 export interface LoginCredentials {
   email: string;
-  password?: string;
-  role?: string;
+  password: string;
 }
 
 export interface RegistrationRequest {
@@ -28,7 +34,7 @@ export interface RegistrationResponse {
     name: string;
     phone: string | null;
     is_active: boolean;
-    role: string | null;
+    role: UserRole | null;
   };
 }
 
