@@ -51,15 +51,19 @@ export function Sidebar({
 
   const isAdmin = user?.role === 'Admin';
 
-  const visibleSections = navSections
-    .map(section => ({
-      ...section,
-      items: section.items.filter(
-        item =>
-          item.path !== '/admin/employee-management' || isAdmin
-      ),
-    }))
-    .filter(section => section.items.length > 0);
+  const adminOnlyPaths = [
+  '/admin/employee-management',
+  '/admin/user-requests',
+];
+
+const visibleSections = navSections
+  .map(section => ({
+    ...section,
+    items: section.items.filter(
+      item => !adminOnlyPaths.includes(item.path) || isAdmin
+    ),
+  }))
+  .filter(section => section.items.length > 0);
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
     const map: Record<string, boolean> = {};

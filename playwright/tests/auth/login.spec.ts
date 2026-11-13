@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 declare const process: { env: Record<string, string | undefined> };
 
 const registerPath = '**/api/v1/auth/register';
+const loginPath = '**/api/v1/auth/login';
 
 async function fillValidRegistration(page: import('@playwright/test').Page, email = `test-${Date.now()}@example.com`) {
   await page.getByLabel(/full name/i).fill('Test User');
@@ -201,12 +202,84 @@ test('network failure displays an understandable error', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('Unable to reach the server. Check your connection and try again.');
 });
 
-test('existing login form remains usable', async ({ page }) => {
+test('pending users see the admin approval message', async ({ page }) => {
+  await page.route(loginPath, route => route.fulfill({
+    status: 403,
+    contentType: 'application/json',
+    body: JSON.stringify({ code: 'ACCOUNT_PENDING', message: 'Your account registration is pending admin approval.' }),
+  }));
   await page.goto('/login');
+  await page.getByPlaceholder('you@company.in').fill('pending@example.com');
+  await page.getByPlaceholder('Enter your password').fill('Password123');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  await expect(page.getByText('Waiting for Admin Approval')).toBeVisible();
+});
+
+test('approved users with invalid credentials see the credential error', async ({ page }) => {
+  await page.route(loginPath, route => route.fulfill({
+    status: 401,
+    contentType: 'application/json',
+    body: JSON.stringify({ code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' }),
+  }));
+  await page.goto('/login');
+  await page.getByPlaceholder('you@company.in').fill('approved@example.com');
+  await page.getByPlaceholder('Enter your password').fill('WrongPassword123');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  await expect(page.getByText('Incorrect Email or Password')).toBeVisible();
+});
+
+test('deactivated users see the account deactivated message', async ({ page }) => {
+  await page.route(loginPath, route => route.fulfill({
+    status: 403,
+    contentType: 'application/json',
+    body: JSON.stringify({ code: 'ACCOUNT_DEACTIVATED', message: 'Your account has been deactivated.' }),
+  }));
+  await page.goto('/login');
+  await page.getByPlaceholder('you@company.in').fill('inactive@example.com');
+  await page.getByPlaceholder('Enter your password').fill('Password123');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  await expect(page.getByText('Account Deactivated')).toBeVisible();
+});
+
+test('connection failures show Unable to Connect', async ({ page }) => {
+  await page.route(loginPath, route => route.abort('failed'));
+  await page.goto('/login');
+  await page.getByPlaceholder('you@company.in').fill('user@example.com');
+  await page.getByPlaceholder('Enter your password').fill('Password123');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  await expect(page.getByText('Unable to Connect')).toBeVisible();
+});
+
+test('users with other approval states see the account status message', async ({ page }) => {
+  await page.route(loginPath, route => route.fulfill({
+    status: 403,
+    contentType: 'application/json',
+    body: JSON.stringify({ code: 'ACCOUNT_NOT_APPROVED', message: 'Your account does not have an approved status.' }),
+  }));
+  await page.goto('/login');
+  await page.getByPlaceholder('you@company.in').fill('rejected@example.com');
+  await page.getByPlaceholder('Enter your password').fill('Password123');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  await expect(page.getByText('Sign In Failed')).toBeVisible();
+});
+
+test('login route handles invalid credentials without navigating away', async ({ page }) => {
+  await page.route(loginPath, route => route.fulfill({
+    status: 401,
+    contentType: 'application/json',
+    body: JSON.stringify({ code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' }),
+  }));
+  await page.goto('/login');
+  await page.getByPlaceholder('you@company.in').fill('user@example.com');
   await page.getByPlaceholder('Enter your password').fill('bad');
   await page.getByRole('button', { name: 'Sign in' }).click();
 
-  await expect(page.getByText('Invalid email or password. Please try again.')).toBeVisible();
+  await expect(page.getByText('Incorrect Email or Password')).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
 

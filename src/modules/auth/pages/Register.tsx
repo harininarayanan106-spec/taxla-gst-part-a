@@ -202,7 +202,7 @@ export function Register() {
               {errors.email && <p className="register-field-error" id="register-email-error">{errors.email}</p>}
             </div>
 
-            <div className="register-field">
+            <div className="register-field register-field-full">
               <label htmlFor="register-phone">Phone number <span>(optional)</span></label>
               <div className="register-input-wrap">
                 <Phone size={16} aria-hidden="true" />

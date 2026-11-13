@@ -9,11 +9,29 @@ import {
   ArrowRight,
   ShieldCheck,
   CheckCircle2,
+  Clock,
+  UserX,
+  AlertCircle,
+  WifiOff,
 } from 'lucide-react';
 
 import { Button } from '../../../components/ui';
 import { BrandLogo, LOGO_SQUARE } from '../../../components/BrandLogo';
 import { useAuthContext } from '@/context/AuthContext';
+import { TaxlaApiError } from '@/services/api';
+
+type LoginFeedbackType =
+  | 'pending'
+  | 'deactivated'
+  | 'invalid'
+  | 'network'
+  | 'error';
+
+interface LoginFeedback {
+  type: LoginFeedbackType;
+  title: string;
+  message: string;
+}
 
 export function Login() {
   const navigate = useNavigate();
@@ -23,25 +41,26 @@ export function Login() {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [feedback, setFeedback] = useState<LoginFeedback | null>(null);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-
-    setError('');
+    setFeedback(null);
 
     const normalizedEmail = email.trim().toLowerCase();
 
     if (!normalizedEmail || !password) {
-      setError('Please enter your email and password.');
+      setFeedback({
+        type: 'error',
+        title: 'Missing Information',
+        message: 'Please enter your email and password.',
+      });
       return;
     }
 
     setLoading(true);
 
     try {
-      // Use centralized authentication service.
-      // This stores the token and correctly mapped user details.
       const response = await login({
         email: normalizedEmail,
         password,
@@ -49,26 +68,146 @@ export function Login() {
 
       console.log('Authenticated user:', response.user);
 
-      // Navigate only after successful authentication.
       navigate('/dashboard', { replace: true });
-
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Login error:', err);
 
-      if (err instanceof TypeError) {
-        setError(
-          'Unable to reach the server. Check your connection and try again.'
-        );
-      } else {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to sign in. Please try again.'
-        );
+      const apiError = err instanceof TaxlaApiError ? err : null;
+      const statusCode = apiError?.statusCode;
+      const normalizedMessage = (apiError?.message || '').toLowerCase();
+      const serverMessage = apiError?.message || (err instanceof Error ? err.message : '');
+      const errorCode = apiError?.code?.toUpperCase() || '';
+
+      // 1. Pending admin approval
+      if (
+        errorCode === 'ACCOUNT_PENDING' ||
+        normalizedMessage.includes('pending') ||
+        normalizedMessage.includes('approval') ||
+        normalizedMessage.includes('not approved')
+      ) {
+        setFeedback({
+          type: 'pending',
+          title: 'Waiting for Admin Approval',
+          message:
+            'Your registration has been submitted successfully. Your account is waiting for administrator approval. You will be able to sign in once your account has been approved.',
+        });
       }
 
+      // 2. Deactivated account
+      else if (
+        errorCode === 'ACCOUNT_DEACTIVATED' ||
+        normalizedMessage.includes('deactivated') ||
+        normalizedMessage.includes('deactivate') ||
+        normalizedMessage.includes('inactive') ||
+        normalizedMessage.includes('disabled')
+      ) {
+        setFeedback({
+          type: 'deactivated',
+          title: 'Account Deactivated',
+          message:
+            'Your account has been deactivated by the administrator. Please contact your administrator for assistance.',
+        });
+      }
+
+      // 3. Incorrect email or password
+      else if (
+        errorCode === 'INVALID_CREDENTIALS' ||
+        statusCode === 401 ||
+        normalizedMessage.includes('invalid email') ||
+        normalizedMessage.includes('invalid password') ||
+        normalizedMessage.includes('incorrect password') ||
+        normalizedMessage.includes('invalid credentials') ||
+        normalizedMessage.includes('incorrect email') ||
+        normalizedMessage.includes('wrong password')
+      ) {
+        setFeedback({
+          type: 'invalid',
+          title: 'Incorrect Email or Password',
+          message:
+            'The email address or password you entered is incorrect. Please check your credentials and try again.',
+        });
+      }
+
+      // 4. Actual network/connection failures
+      else if (
+        apiError?.statusCode === 0 ||
+        errorCode === 'NETWORK_ERROR' ||
+        errorCode === 'ERR_NETWORK' ||
+        errorCode === 'ECONNABORTED' ||
+        normalizedMessage.includes('network error') ||
+        normalizedMessage.includes('failed to fetch') ||
+        normalizedMessage.includes('network request failed') ||
+        normalizedMessage.includes('network is unreachable')
+      ) {
+        setFeedback({
+          type: 'network',
+          title: 'Unable to Connect',
+          message:
+            'Unable to reach the server. Please check your internet connection or try again later.',
+        });
+      }
+
+      // 5. Other errors
+      else {
+        setFeedback({
+          type: 'error',
+          title: 'Sign In Failed',
+          message:
+            statusCode && statusCode >= 500
+              ? 'Something went wrong on the server. Please try again later.'
+              : serverMessage || 'Unable to sign in. Please try again.',
+        });
+      }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const clearFeedback = () => {
+    setFeedback(null);
+  };
+
+  const getFeedbackStyles = () => {
+    switch (feedback?.type) {
+      case 'pending':
+        return {
+          background: '#FFF7ED',
+          border: '1px solid #FED7AA',
+          color: '#9A3412',
+          icon: <Clock size={18} />,
+        };
+
+      case 'deactivated':
+        return {
+          background: '#FEF2F2',
+          border: '1px solid #FECACA',
+          color: '#991B1B',
+          icon: <UserX size={18} />,
+        };
+
+      case 'invalid':
+        return {
+          background: 'var(--error-bg)',
+          border: '1px solid var(--error-border)',
+          color: 'var(--error)',
+          icon: <AlertCircle size={18} />,
+        };
+
+      case 'network':
+        return {
+          background: '#FFF7ED',
+          border: '1px solid #FED7AA',
+          color: '#9A3412',
+          icon: <WifiOff size={18} />,
+        };
+
+      default:
+        return {
+          background: 'var(--error-bg)',
+          border: '1px solid var(--error-border)',
+          color: 'var(--error)',
+          icon: <AlertCircle size={18} />,
+        };
     }
   };
 
@@ -97,7 +236,6 @@ export function Login() {
         }}
       >
         <div>
-          {/* Brand Horizontal Logo */}
           <div style={{ marginBottom: 36 }}>
             <BrandLogo variant="horizontal" height={44} />
           </div>
@@ -202,13 +340,8 @@ export function Login() {
                 gap: 8,
               }}
             >
-              <CheckCircle2
-                size={14}
-                style={{ color: '#F77E0D' }}
-              />
-              <span>
-                Unified WhatsApp-to-CRM Statutory Ingestion
-              </span>
+              <CheckCircle2 size={14} style={{ color: '#F77E0D' }} />
+              <span>Unified WhatsApp-to-CRM Statutory Ingestion</span>
             </div>
 
             <div
@@ -218,13 +351,8 @@ export function Login() {
                 gap: 8,
               }}
             >
-              <CheckCircle2
-                size={14}
-                style={{ color: '#F77E0D' }}
-              />
-              <span>
-                AI Document Intelligence & Optical Extraction
-              </span>
+              <CheckCircle2 size={14} style={{ color: '#F77E0D' }} />
+              <span>AI Document Intelligence & Optical Extraction</span>
             </div>
 
             <div
@@ -234,13 +362,8 @@ export function Login() {
                 gap: 8,
               }}
             >
-              <CheckCircle2
-                size={14}
-                style={{ color: '#F77E0D' }}
-              />
-              <span>
-                Zero-Loss Automated Reconciliation & Auditing
-              </span>
+              <CheckCircle2 size={14} style={{ color: '#F77E0D' }} />
+              <span>Zero-Loss Automated Reconciliation & Auditing</span>
             </div>
           </div>
         </div>
@@ -256,10 +379,7 @@ export function Login() {
             borderTop: '1px solid rgba(255,255,255,0.08)',
           }}
         >
-          <ShieldCheck
-            size={14}
-            style={{ color: '#F77E0D' }}
-          />
+          <ShieldCheck size={14} style={{ color: '#F77E0D' }} />
           <span>
             SOC 2 aligned · Audit-grade history · Role-based access
           </span>
@@ -335,7 +455,10 @@ export function Login() {
                   style={{ paddingLeft: 36 }}
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearFeedback();
+                  }}
                   placeholder="you@company.in"
                   autoComplete="username"
                   required
@@ -353,17 +476,19 @@ export function Login() {
                   marginBottom: 6,
                 }}
               >
-                <label
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 500,
-                  }}
-                >
+                <label style={{ fontSize: 13, fontWeight: 500 }}>
                   Password
                 </label>
 
-                <Link to="/change-password" state={{ email: email.trim().toLowerCase() }} style={{ fontSize: 13, color: 'var(--orange-deep)',}}>
-                Forgot password?
+                <Link
+                  to="/change-password"
+                  state={{ email: email.trim().toLowerCase() }}
+                  style={{
+                    fontSize: 13,
+                    color: 'var(--orange-deep)',
+                  }}
+                >
+                  Forgot password?
                 </Link>
               </div>
 
@@ -386,7 +511,10 @@ export function Login() {
                   }}
                   type={showPw ? 'text' : 'password'}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearFeedback();
+                  }}
                   placeholder="Enter your password"
                   autoComplete="current-password"
                   required
@@ -395,9 +523,7 @@ export function Login() {
                 <button
                   type="button"
                   onClick={() => setShowPw(!showPw)}
-                  aria-label={
-                    showPw ? 'Hide password' : 'Show password'
-                  }
+                  aria-label={showPw ? 'Hide password' : 'Show password'}
                   style={{
                     position: 'absolute',
                     right: 8,
@@ -409,29 +535,45 @@ export function Login() {
                     cursor: 'pointer',
                   }}
                 >
-                  {showPw ? (
-                    <EyeOff size={16} />
-                  ) : (
-                    <Eye size={16} />
-                  )}
+                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>
 
-            {/* Error message */}
-            {error && (
+            {/* Login feedback */}
+            {feedback && (
               <div
                 role="alert"
+                aria-live="polite"
                 style={{
-                  padding: '10px 12px',
-                  background: 'var(--error-bg)',
-                  border: '1px solid var(--error-border)',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 10,
+                  padding: '12px 14px',
+                  background: getFeedbackStyles().background,
+                  border: getFeedbackStyles().border,
                   borderRadius: 'var(--radius-md)',
                   fontSize: 13,
-                  color: 'var(--error)',
+                  color: getFeedbackStyles().color,
+                  lineHeight: 1.6,
                 }}
               >
-                {error}
+                <div style={{ flexShrink: 0, marginTop: 2 }}>
+                  {getFeedbackStyles().icon}
+                </div>
+
+                <div>
+                  <div
+                    style={{
+                      fontWeight: 600,
+                      marginBottom: 4,
+                    }}
+                  >
+                    {feedback.title}
+                  </div>
+
+                  <div>{feedback.message}</div>
+                </div>
               </div>
             )}
 
@@ -441,9 +583,7 @@ export function Login() {
               variant="primary"
               block
               disabled={loading}
-              icon={
-                loading ? undefined : <ArrowRight size={16} />
-              }
+              icon={loading ? undefined : <ArrowRight size={16} />}
             >
               {loading ? 'Signing in…' : 'Sign in'}
             </Button>

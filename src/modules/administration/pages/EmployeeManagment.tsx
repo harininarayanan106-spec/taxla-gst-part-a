@@ -17,6 +17,9 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  Eye,
+  KeyRound,
+  ToggleRight,
 } from 'lucide-react';
 
 import {
@@ -64,8 +67,8 @@ const primaryButtonStyle: CSSProperties = {
   padding: '10px 16px',
   border: 'none',
   borderRadius: 'var(--radius-md)',
-  background: 'var(--orange-deep)',
-  color: '#fff',
+  background: 'var(--orange)',
+  color: 'var(--text-inverse)',
   fontSize: 13,
   fontWeight: 600,
   cursor: 'pointer',
@@ -83,6 +86,20 @@ const secondaryButtonStyle: CSSProperties = {
   color: 'var(--text-primary)',
   fontSize: 13,
   fontWeight: 500,
+  cursor: 'pointer',
+};
+
+const iconButtonStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: 34,
+  height: 34,
+  padding: 0,
+  border: '1px solid var(--border)',
+  borderRadius: 'var(--radius-md)',
+  background: 'var(--white)',
+  color: 'var(--text-secondary)',
   cursor: 'pointer',
 };
 
@@ -125,7 +142,12 @@ interface ModalProps {
   zIndex?: number;
 }
 
-function Modal({ title, onClose, children, zIndex = 1000 }: ModalProps) {
+function Modal({
+  title,
+  onClose,
+  children,
+  zIndex = 1000,
+}: ModalProps) {
   return (
     <div
       onClick={onClose}
@@ -294,12 +316,20 @@ export function EmployeeManagment() {
     useState<Employee | null>(null);
 
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+
   const [statusConfirmation, setStatusConfirmation] =
     useState<Employee | null>(null);
+
   const [confirmingStatus, setConfirmingStatus] = useState(false);
   const [confirmRoleUpdate, setConfirmRoleUpdate] = useState(false);
 
-  // Role update states
+  const [passwordEmployee, setPasswordEmployee] =
+    useState<Employee | null>(null);
+
+  const [newPassword, setNewPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [updatingPassword, setUpdatingPassword] = useState(false);
+
   const [roleDraft, setRoleDraft] =
     useState<EmployeeRole>('Associate');
 
@@ -361,7 +391,6 @@ export function EmployeeManagment() {
 
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
-  // Status counts represent the currently loaded page.
   const activeCount = employees.filter(
     (employee) => employee.account_status === 'Active'
   ).length;
@@ -452,7 +481,6 @@ export function EmployeeManagment() {
       setRefreshKey((previous) => previous + 1);
 
       setSuccess('Employee created successfully.');
-
       window.setTimeout(() => setSuccess(''), 4000);
     } catch (err) {
       setFormError(getErrorMessage(err));
@@ -484,6 +512,7 @@ export function EmployeeManagment() {
           ? 'Employee activated successfully.'
           : 'Employee deactivated successfully.'
       );
+
       setStatusConfirmation(null);
       setRefreshKey((previous) => previous + 1);
 
@@ -497,7 +526,45 @@ export function EmployeeManagment() {
     }
   };
 
-  // Update employee role
+  // Update employee password
+  const handlePasswordUpdate = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+    if (!passwordEmployee) return;
+
+    setPasswordError('');
+
+    if (newPassword.length < 8) {
+      setPasswordError('Password must contain at least 8 characters.');
+      return;
+    }
+
+    if (new TextEncoder().encode(newPassword).length > 72) {
+      setPasswordError('Password must not exceed 72 UTF-8 bytes.');
+      return;
+    }
+
+    setUpdatingPassword(true);
+    setError('');
+
+    try {
+      await employeeService.updateEmployeePassword(
+        passwordEmployee.id,
+        newPassword
+      );
+
+      setPasswordEmployee(null);
+      setNewPassword('');
+      setSuccess('Employee password updated successfully.');
+
+      window.setTimeout(() => setSuccess(''), 4000);
+    } catch (err) {
+      setPasswordError(getErrorMessage(err));
+    } finally {
+      setUpdatingPassword(false);
+    }
+  };
 
   // Update employee role
   const handleRoleChange = async () => {
@@ -517,14 +584,10 @@ export function EmployeeManagment() {
         roleDraft
       );
 
-      // Close both confirmation and employee details modals
       setConfirmRoleUpdate(false);
       setSelectedEmployee(null);
 
-      // Show success notification
       setSuccess('Employee role updated successfully.');
-
-      // Refresh employee list
       setRefreshKey((previous) => previous + 1);
 
       window.setTimeout(() => setSuccess(''), 4000);
@@ -535,7 +598,6 @@ export function EmployeeManagment() {
       setRoleUpdating(false);
     }
   };
-
 
   return (
     <div>
@@ -563,6 +625,7 @@ export function EmployeeManagment() {
 
       {/* Employee summary cards */}
       <div
+        className="employee-metrics-grid"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
@@ -570,6 +633,75 @@ export function EmployeeManagment() {
           marginBottom: 24,
         }}
       >
+        <style>{`
+          @media (max-width: 900px) {
+            .employee-metrics-grid {
+              grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            }
+          }
+
+          @media (max-width: 560px) {
+            .employee-metrics-grid {
+              grid-template-columns: minmax(0, 1fr) !important;
+            }
+          }
+
+          .employee-action-button:hover:not(:disabled) {
+            background: var(--surface-2);
+            border-color: var(--border-strong);
+          }
+
+          .employee-action-button:focus-visible {
+            outline: 2px solid var(--orange);
+            outline-offset: 2px;
+          }
+
+          .employee-action-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+          }
+
+          .employee-status-checkbox {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border: 1.5px solid var(--border-strong);
+            border-radius: 4px;
+            background: var(--white);
+            cursor: pointer;
+            display: inline-grid;
+            place-content: center;
+            margin: 0;
+            transition: background 0.15s ease, border-color 0.15s ease;
+          }
+
+          .employee-status-checkbox:checked {
+            background: var(--success);
+            border-color: var(--success);
+          }
+
+          .employee-status-checkbox:checked::after {
+            content: '';
+            width: 9px;
+            height: 5px;
+            border-left: 2px solid white;
+            border-bottom: 2px solid white;
+            transform: rotate(-45deg);
+            margin-top: -2px;
+          }
+
+          .employee-status-checkbox:focus-visible {
+            outline: 2px solid var(--orange);
+            outline-offset: 3px;
+          }
+
+          .employee-status-checkbox:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+          }
+        `}</style>
+
         <MetricCard
           label="Total Employees"
           value={total}
@@ -778,6 +910,63 @@ export function EmployeeManagment() {
           </button>
         </div>
 
+        {/* Employee actions legend */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 20,
+            padding: '12px 20px',
+            background: 'var(--surface-secondary, #f8fafc)',
+            borderBottom: '1px solid var(--border)',
+            fontSize: 12,
+            color: 'var(--text-secondary)',
+          }}
+        >
+          <span
+            style={{
+              fontWeight: 600,
+              color: 'var(--text-primary)',
+            }}
+          >
+            Employee Actions:
+          </span>
+
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 7,
+            }}
+          >
+            <Eye size={15} />
+            View / Edit Role
+          </span>
+
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 7,
+            }}
+          >
+            <ToggleRight size={17} color="var(--success)" />
+            Activate / Deactivate
+          </span>
+
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 7,
+            }}
+          >
+            <KeyRound size={15} color="var(--orange-deep)" />
+            Change Password
+          </span>
+        </div>
+
         {/* Employee table */}
         <TableContainer>
           <table className="table">
@@ -790,7 +979,18 @@ export function EmployeeManagment() {
                 <th>Assigned Role</th>
                 <th>Account Status</th>
                 <th>Date Joined</th>
-                <th>Actions</th>
+                <th>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Briefcase size={14} />
+                    Employee Actions
+                  </span>
+                </th>
               </tr>
             </thead>
 
@@ -886,44 +1086,68 @@ export function EmployeeManagment() {
                             setRoleDraft(employee.role);
                             setError('');
                           }}
-                          style={{
-                            border: 'none',
-                            background: 'transparent',
-                            color: 'var(--orange-deep)',
-                            cursor: 'pointer',
-                            fontSize: 12,
-                            fontWeight: 600,
-                          }}
+                          aria-label={`View and update ${employee.name}`}
+                          title="View and update role"
+                          className="employee-action-button"
+                          style={iconButtonStyle}
                         >
-                          View
+                          <Eye size={16} />
                         </button>
 
-                        <button
-                          type="button"
-                          disabled={actionLoading === employee.id}
-                          onClick={() => setStatusConfirmation(employee)}
+                        {/* Checkbox: checked = Active, unchecked = Disabled */}
+                        <label
                           style={{
-                            border: 'none',
-                            background: 'transparent',
-                            color:
-                              employee.account_status === 'Active'
-                                ? 'var(--error)'
-                                : 'var(--success)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: 34,
+                            height: 34,
+                            border: '1px solid var(--border)',
+                            borderRadius: 'var(--radius-md)',
+                            background: 'var(--white)',
                             cursor:
                               actionLoading === employee.id
                                 ? 'not-allowed'
                                 : 'pointer',
-                            fontSize: 12,
-                            fontWeight: 600,
-                            opacity:
-                              actionLoading === employee.id ? 0.5 : 1,
+                          }}
+                          title={
+                            employee.account_status === 'Active'
+                              ? 'Deactivate employee'
+                              : 'Activate employee'
+                          }
+                        >
+                          <input
+                            type="checkbox"
+                            className="employee-status-checkbox"
+                            checked={employee.account_status === 'Active'}
+                            disabled={actionLoading === employee.id}
+                            aria-label={
+                              employee.account_status === 'Active'
+                                ? `Deactivate ${employee.name}`
+                                : `Activate ${employee.name}`
+                            }
+                            onChange={() =>
+                              setStatusConfirmation(employee)
+                            }
+                          />
+                        </label>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPasswordEmployee(employee);
+                            setNewPassword('');
+                            setPasswordError('');
+                          }}
+                          aria-label={`Change password for ${employee.name}`}
+                          title="Change password"
+                          className="employee-action-button"
+                          style={{
+                            ...iconButtonStyle,
+                            color: 'var(--orange-deep)',
                           }}
                         >
-                          {actionLoading === employee.id
-                            ? 'Updating...'
-                            : employee.account_status === 'Active'
-                              ? 'Disable'
-                              : 'Activate'}
+                          <KeyRound size={16} />
                         </button>
                       </div>
                     </td>
@@ -1003,6 +1227,7 @@ export function EmployeeManagment() {
         </div>
       </Card>
 
+      {/* Status Confirmation Modal */}
       {statusConfirmation && (
         <Modal
           title={
@@ -1033,6 +1258,7 @@ export function EmployeeManagment() {
               </strong>
               ?
             </p>
+
             <div
               style={{
                 display: 'flex',
@@ -1048,6 +1274,7 @@ export function EmployeeManagment() {
               >
                 Cancel
               </Button>
+
               <Button
                 variant={
                   statusConfirmation.account_status === 'Active'
@@ -1236,6 +1463,112 @@ export function EmployeeManagment() {
         </Modal>
       )}
 
+      {/* Change Employee Password Modal */}
+      {passwordEmployee && (
+        <Modal
+          title="Change Employee Password"
+          onClose={() => {
+            if (!updatingPassword) {
+              setPasswordEmployee(null);
+              setNewPassword('');
+              setPasswordError('');
+            }
+          }}
+        >
+          <form onSubmit={handlePasswordUpdate}>
+            <p
+              style={{
+                margin: '0 0 16px',
+                color: 'var(--text-secondary)',
+                fontSize: 13,
+                lineHeight: 1.6,
+              }}
+            >
+              Set a new password for{' '}
+              <strong style={{ color: 'var(--text-primary)' }}>
+                {passwordEmployee.name}
+              </strong>.
+            </p>
+
+            <div style={{ marginBottom: 16 }}>
+              <label
+                style={labelStyle}
+                htmlFor="employee-new-password"
+              >
+                New Password
+              </label>
+
+              <input
+                id="employee-new-password"
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                placeholder="At least 8 characters"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                style={inputStyle}
+              />
+
+              <p
+                style={{
+                  fontSize: 11,
+                  color: 'var(--text-muted)',
+                  margin: '6px 0 0',
+                }}
+              >
+                The password will be securely hashed before it is stored.
+              </p>
+            </div>
+
+            {passwordError && (
+              <div
+                role="alert"
+                style={{
+                  background: 'var(--error-bg)',
+                  color: 'var(--error)',
+                  padding: 10,
+                  borderRadius: 'var(--radius-md)',
+                  fontSize: 12,
+                  marginBottom: 16,
+                }}
+              >
+                {passwordError}
+              </div>
+            )}
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                flexWrap: 'wrap',
+                gap: 10,
+              }}
+            >
+              <Button
+                variant="secondary"
+                disabled={updatingPassword}
+                onClick={() => {
+                  setPasswordEmployee(null);
+                  setNewPassword('');
+                  setPasswordError('');
+                }}
+              >
+                Cancel
+              </Button>
+
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={updatingPassword}
+              >
+                {updatingPassword ? 'Updating…' : 'Update Password'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
       {/* Confirm Employee Role Update Modal */}
       {confirmRoleUpdate && selectedEmployee && (
         <Modal
@@ -1257,9 +1590,9 @@ export function EmployeeManagment() {
               Confirm the role change for{' '}
               <strong style={{ color: 'var(--text-primary)' }}>
                 {selectedEmployee.name}
-              </strong>
-              .
+              </strong>.
             </p>
+
             <div
               style={{
                 display: 'grid',
@@ -1274,19 +1607,46 @@ export function EmployeeManagment() {
               }}
             >
               <div>
-                <div style={{ ...labelStyle, marginBottom: 4 }}>Current role</div>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
+                <div style={{ ...labelStyle, marginBottom: 4 }}>
+                  Current role
+                </div>
+
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: 'var(--text-primary)',
+                  }}
+                >
                   {selectedEmployee.role}
                 </div>
               </div>
-              <span aria-hidden="true" style={{ color: 'var(--text-muted)' }}>→</span>
+
+              <span
+                aria-hidden="true"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                →
+              </span>
+
               <div>
-                <div style={{ ...labelStyle, marginBottom: 4 }}>New role</div>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--orange-deep)', overflowWrap: 'anywhere' }}>
+                <div style={{ ...labelStyle, marginBottom: 4 }}>
+                  New role
+                </div>
+
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: 'var(--orange-deep)',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
                   {roleDraft}
                 </div>
               </div>
             </div>
+
             <div
               style={{
                 display: 'flex',
@@ -1302,6 +1662,7 @@ export function EmployeeManagment() {
               >
                 Cancel
               </Button>
+
               <Button
                 variant="primary"
                 disabled={roleUpdating}
@@ -1434,12 +1795,12 @@ export function EmployeeManagment() {
                   width: '100%',
                   opacity:
                     roleUpdating ||
-                      roleDraft === selectedEmployee.role
+                    roleDraft === selectedEmployee.role
                       ? 0.5
                       : 1,
                   cursor:
                     roleUpdating ||
-                      roleDraft === selectedEmployee.role
+                    roleDraft === selectedEmployee.role
                       ? 'not-allowed'
                       : 'pointer',
                 }}
