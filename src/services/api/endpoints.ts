@@ -47,4 +47,11 @@ export const ENDPOINTS = {
     QUEUE: '/documents/queue',
     OCR: '/documents/ocr',
   },
+  USER_APPROVALS: {
+  PENDING: '/admin/user-approvals/pending',
+  APPROVE: (userId: number) =>
+    `/admin/user-approvals/${userId}/approve`,
+  REJECT: (userId: number) =>
+    `/admin/user-approvals/${userId}/reject`,
+},
 } as const;

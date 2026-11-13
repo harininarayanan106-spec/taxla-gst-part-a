@@ -84,6 +84,7 @@ import {
   SecurityPage,
   AuditLogs,
   EmployeeManagment,
+  UserRequests,
 } from '@/modules/administration';
 
 import { NotificationsPage } from '@/modules/notifications';
@@ -238,6 +239,13 @@ export function AppRouter({
         )}
 
         {/* Admin-only routes */}
+        <Route
+          path="/admin/user-requests"
+          element={
+            isAdmin ? <UserRequests /> : <Navigate to="/dashboard" replace />
+          }
+        />
+
         <Route
           path="/admin/employee-management"
           element={

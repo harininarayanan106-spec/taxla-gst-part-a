@@ -105,4 +105,14 @@ export const employeeService = {
       }
     );
   },
+
+  updateEmployeePassword(employeeId: number, password: string) {
+    return apiClient<{ message: string }>(
+      `${EMPLOYEE_ENDPOINT}/${employeeId}/password`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ password }),
+      }
+    );
+  },
 };
