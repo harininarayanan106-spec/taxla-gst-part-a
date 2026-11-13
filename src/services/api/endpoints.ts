@@ -8,6 +8,7 @@ export const ENDPOINTS = {
     LOGIN: '/auth/login',
     REGISTER: '/auth/register',
     LOGOUT: '/auth/logout',
+    CHANGE_PASSWORD: '/auth/change-password',
     ME: '/auth/me',
   },
 
