@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -85,7 +86,10 @@ export function Dashboard() {
                 ) : (
                   attentionApps.map(app => {
                     const cust = getCustomer(app.customerId);
-                    const emp = getEmployee(app.assignedTo);
+                    const emp = getEmployee(app.assignedTo) ?? {
+                      initials: 'U',
+                      name: 'Unassigned',
+                    };
                     return (
                       <tr key={app.id} className="clickable" onClick={() => window.location.assign(`#/applications/${app.id}`)}>
                         <td style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 500 }}>{app.ref}</td>

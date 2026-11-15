@@ -14,6 +14,7 @@ export interface Employee {
   name: string;
   email: string;
   phone: string | null;
+  role_id: number;
   role: EmployeeRole;
   account_status: EmployeeStatus;
   date_joined: string;

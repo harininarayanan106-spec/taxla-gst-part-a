@@ -79,7 +79,7 @@ export const navSections: NavSection[] = [
   {
     title: 'Team',
     items: [
-      { label: 'Employees', path: '/team/employees', icon: UserCog },
+      { label: 'Groups', path: '/team/groups', icon: Users },
       { label: 'Tasks', path: '/team/tasks', icon: ListTodo },
     ],
   },

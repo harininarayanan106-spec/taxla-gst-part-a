@@ -1,23 +1,44 @@
 /* App shell layout */
 
+
+/* =========================================
+   APP SHELL LAYOUT - INDEPENDENT SCROLLING
+========================================= */
+
 .app-layout {
   display: flex;
+  width: 100%;
   height: 100vh;
+  height: 100dvh;
+  min-height: 0;
   overflow: hidden;
 }
 
 .main-area {
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
+
+  width: 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+
   overflow: hidden;
 }
 
 .page-content {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+
   overflow-y: auto;
+  overflow-x: hidden;
+
   padding: 28px 32px;
   animation: fadeIn 0.2s ease;
+
+  overscroll-behavior: contain;
 }
 
 /* Sidebar */
@@ -233,4 +254,96 @@
   .sidebar-collapsed { width: 0; border: none; }
   .topbar-search { display: none; }
   .page-content { padding: 16px; }
+}
+
+/* =========================================
+   SIDEBAR FULL HEIGHT FIX
+========================================= */
+
+
+/* =========================================
+   SIDEBAR - FIXED FULL HEIGHT
+========================================= */
+
+.sidebar {
+  width: var(--sidebar-width);
+  height: 100%;
+  min-height: 0;
+
+  background: var(--white);
+  border-right: 1px solid var(--border);
+
+  display: flex;
+  flex-direction: column;
+
+  flex-shrink: 0;
+  overflow: hidden;
+
+  transition: width 0.2s ease;
+}
+
+.sidebar-collapsed {
+  width: var(--sidebar-collapsed);
+}
+
+/* Sidebar Header */
+.sidebar-header {
+  height: 64px;
+  min-height: 64px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+
+  flex-shrink: 0;
+}
+
+/* Sidebar Navigation */
+.sidebar-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+
+  display: flex;
+  flex-direction: column;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  padding: 12px 12px 24px;
+
+  overscroll-behavior: contain;
+}
+
+/* Navigation Sections */
+.sidebar-section {
+  flex-shrink: 0;
+  margin-bottom: 4px;
+}
+
+/* Sidebar Scrollbar */
+.sidebar-nav::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 10px;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Collapsed Navigation */
+.sidebar-collapsed .sidebar-item {
+  justify-content: center;
+  padding: 10px;
 }

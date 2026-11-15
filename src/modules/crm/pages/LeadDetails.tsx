@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -34,7 +35,12 @@ export function LeadDetails() {
     );
   }
 
-  const emp = getEmployee(lead.assignedTo);
+  const emp = getEmployee(lead.assignedTo) ?? {
+    name: 'Unassigned',
+    initials: 'U',
+    role: 'Not assigned',
+  };
+
   const linkedCustomer = lead.customerId ? getCustomer(lead.customerId) : null;
   const linkedApp = lead.customerId ? applications.find(a => a.customerId === lead.customerId) : null;
   const [tab, setTab] = useState('overview');

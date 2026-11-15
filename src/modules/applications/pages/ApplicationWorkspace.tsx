@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -43,7 +44,14 @@ export function ApplicationWorkspace() {
   }
 
   const customer = getCustomer(app.customerId);
-  const emp = getEmployee(app.assignedTo);
+
+  // Use fallback details when the assigned employee is not found.
+  const emp = getEmployee(app.assignedTo) ?? {
+    name: 'Unassigned',
+    initials: 'U',
+    role: 'Not assigned',
+  };
+
   const lead = app.leadId ? getLead(app.leadId) : null;
   const docs = getDocumentsByApp(app.id);
   const validations = getValidationChecks(app.id);

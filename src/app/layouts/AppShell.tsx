@@ -49,21 +49,23 @@ export function Sidebar({
   const location = useLocation();
   const { user } = useAuthContext();
 
+  // UserRole is a string, not an object.
   const isAdmin = user?.role === 'Admin';
 
   const adminOnlyPaths = [
-  '/admin/employee-management',
-  '/admin/user-requests',
-];
+    '/admin/users',
+    '/admin/employee-management',
+    '/admin/user-requests',
+  ];
 
-const visibleSections = navSections
-  .map(section => ({
-    ...section,
-    items: section.items.filter(
-      item => !adminOnlyPaths.includes(item.path) || isAdmin
-    ),
-  }))
-  .filter(section => section.items.length > 0);
+  const visibleSections = navSections
+    .map(section => ({
+      ...section,
+      items: section.items.filter(
+        item => !adminOnlyPaths.includes(item.path) || isAdmin
+      ),
+    }))
+    .filter(section => section.items.length > 0);
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
     const map: Record<string, boolean> = {};
@@ -181,24 +183,12 @@ export function TopBar({
 
   const unread = notifications.filter(n => !n.read).length;
 
-  // Support both frontend and backend user field names.
-  // The auth service should ultimately normalize these fields.
-  const currentUser = user as
-    | (typeof user & {
-        name?: string;
-        full_name?: string;
-      })
-    | null;
+  const displayName = user?.fullName?.trim() || 'User';
 
-  const displayName =
-    currentUser?.fullName?.trim() ||
-    currentUser?.name?.trim() ||
-    currentUser?.full_name?.trim() ||
-    'User';
+  // UserRole is already the display label.
+  const displayRole = user?.role || 'Unknown role';
 
-  const displayRole = currentUser?.role || 'Unknown role';
-
-  const displayEmail = currentUser?.email || '';
+  const displayEmail = user?.email || '';
 
   // Generate initials from the available user name.
   const initials =
@@ -206,7 +196,7 @@ export function TopBar({
       ? displayName
           .split(/\s+/)
           .filter(Boolean)
-          .map(part => part.charAt(0))
+          .map((part: string) => part.charAt(0))
           .join('')
           .toUpperCase()
           .slice(0, 2)
@@ -284,19 +274,43 @@ export function TopBar({
 
       <div className="topbar-right">
         {/* Global search */}
-        <div
+        <button
+          type="button"
           className="topbar-search"
           onClick={() => setShowSearch(true)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            width: '100%',
+            maxWidth: 340,
+            minWidth: 0,
+            height: 38,
+            padding: '0 12px',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
+            cursor: 'pointer',
+            flex: '0 1 340px',
+          }}
         >
           <Search
             size={16}
-            style={{ color: 'var(--text-muted)' }}
+            style={{
+              color: 'var(--text-muted)',
+              flexShrink: 0,
+            }}
           />
 
           <span
             style={{
+              flex: 1,
+              minWidth: 0,
               fontSize: 13,
               color: 'var(--text-muted)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              textAlign: 'left',
             }}
           >
             Search customers, applications, leads…
@@ -304,17 +318,20 @@ export function TopBar({
 
           <kbd
             style={{
+              flexShrink: 0,
               fontSize: 11,
               color: 'var(--text-muted)',
               background: 'var(--surface-3)',
-              padding: '2px 6px',
+              padding: '3px 6px',
               borderRadius: 4,
               border: '1px solid var(--border)',
+              whiteSpace: 'nowrap',
+              lineHeight: 1.2,
             }}
           >
             ⌘K
           </kbd>
-        </div>
+        </button>
 
         {/* Help */}
         <button
@@ -680,7 +697,6 @@ function buildBreadcrumbs(
     reports: 'Reports',
     admin: 'Administration',
     new: 'New',
-    employees: 'Employees',
     tasks: 'Tasks',
     runs: 'Run History',
     checkpoints: 'Human Checkpoints',

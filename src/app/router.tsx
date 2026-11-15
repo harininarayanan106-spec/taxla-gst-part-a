@@ -69,8 +69,8 @@ import {
 } from '@/modules/payments';
 
 import {
-  EmployeesPage,
-  EmployeeProfile,
+  GroupsPage,
+  GroupDetailsPage,
   TasksPage,
   TaskDetails,
 } from '@/modules/team';
@@ -129,7 +129,9 @@ export function AppRouter({
   const location = useLocation();
   const { user } = useAuthContext();
 
+  // UserRole is a string, not an object.
   const isAdmin = user?.role === 'Admin';
+
   const isPublic = location.pathname.startsWith('/public');
 
   // Public routes
@@ -226,10 +228,15 @@ export function AppRouter({
         <Route path="/billing" element={<BillingPage />} />
 
         {/* Team */}
-        <Route path="/team" element={<EmployeesPage />} />
-        <Route path="/team/:employeeId" element={<EmployeeProfile />} />
-        <Route path="/tasks" element={<TasksPage />} />
-        <Route path="/tasks/:taskId" element={<TaskDetails />} />
+        <Route path="/team/groups" element={<GroupsPage />} />
+        <Route path="/team/groups/:groupId" element={<GroupDetailsPage />} />
+        <Route path="/team/groups/:groupId/tasks/:taskId" element={<TaskDetails />} />
+        <Route path="/team/tasks" element={<TasksPage />} />
+        {/* Legacy mock task URLs are redirected; real task detail routes require a group ID. */}
+        <Route path="/tasks" element={<Navigate to="/team/tasks" replace />} />
+        <Route path="/tasks/:taskId" element={<Navigate to="/team/tasks" replace />} />
+
+        <Route path="/tasks/*" element={<Navigate to="/team/tasks" replace />} />
 
         {/* Reports */}
         {ENABLE_REPORTS ? (
@@ -260,12 +267,7 @@ export function AppRouter({
           }
         />
 
-        <Route
-          path="/admin/users"
-          element={
-            isAdmin ? <UsersRolesPage /> : <Navigate to="/dashboard" replace />
-          }
-        />
+        <Route path="/admin/users" element={<UsersRolesPage />} />
 
         <Route
           path="/admin/organization"

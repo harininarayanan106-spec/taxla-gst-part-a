@@ -7,7 +7,7 @@ export type Employee = {
   id: number;
   name: string;
   email: string;
-  role: string;
+  role: 'Admin' | 'Associate' | 'Operational Lead' | 'Reviewer';
   initials: string;
   status: 'active' | 'invited' | 'disabled';
   assignedApps: number;
@@ -316,7 +316,7 @@ function createTemporaryId(): number {
   return -(Date.now() * 1000 + temporaryIdCounter);
 }
 
-// Storage helper functions
+// Storage helper functions.
 export function loadFromStorage<T>(key: string, fallback: T): T {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
@@ -329,7 +329,7 @@ export function loadFromStorage<T>(key: string, fallback: T): T {
       return fallback;
     }
 
-    return JSON.parse(raw);
+    return JSON.parse(raw) as T;
   } catch {
     return fallback;
   }
@@ -356,24 +356,15 @@ import {
   type BackendApplication,
 } from '@/services/api/applications.service';
 
-// Current logged-in user fallback.
-// Replace 0 with the actual authenticated user's database ID.
+// Authenticated user ID should eventually come from AuthContext.
+// Zero is used only as an unassigned reference in this mock-data layer.
+// Do not use this value as the actual authenticated user's database ID.
 export const currentUserId = 0;
 
-export const fallbackEmployee: Employee = {
-  id: currentUserId,
-  name: 'Operations Lead',
-  email: 'operations@taxla.in',
-  role: 'Operations Lead',
-  initials: 'OL',
-  status: 'active',
-  assignedApps: 0,
-  openTasks: 0,
-  overdueTasks: 0,
-};
+// Employee data is loaded dynamically from the backend.
+// No hardcoded employee or fallback user is created here.
+export const employees: Employee[] = [];
 
-// In-memory collections initialized to empty arrays.
-export const employees: Employee[] = [fallbackEmployee];
 export const customers: Customer[] = [];
 export const leads: Lead[] = [];
 export const applications: Application[] = [];
@@ -621,17 +612,15 @@ export const udyamSteps = [
 ];
 
 // Safe getters.
-export const getEmployee = (id?: number): Employee => {
+
+// Returns undefined when the employee does not exist.
+// This prevents the UI from displaying a fake fallback employee.
+export const getEmployee = (id?: number): Employee | undefined => {
   if (id === undefined || id === null) {
-    return fallbackEmployee;
+    return undefined;
   }
 
-  return (
-    employees.find((employee) => employee.id === id) || {
-      ...fallbackEmployee,
-      id,
-    }
-  );
+  return employees.find((employee) => employee.id === id);
 };
 
 export const getCustomer = (id?: number): Customer => {

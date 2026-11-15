@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Users, X } from 'lucide-react';
@@ -125,7 +126,10 @@ export function CustomersPage() {
               </tr>
             ) : (
               filtered.map(c => {
-                const emp = getEmployee(c.assignedTo);
+                const emp = getEmployee(c.assignedTo) ?? {
+                  name: 'Unassigned',
+                };
+
                 return (
                   <tr key={c.id} className="clickable" onClick={() => navigate(`/customers/${c.id}`)}>
                     <td>
