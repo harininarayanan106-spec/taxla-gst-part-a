@@ -1,15 +1,41 @@
+
+export type UserRole =
+  | 'Admin'
+  | 'Associate'
+  | 'Operational Lead'
+  | 'Reviewer';
+
 export interface User {
-  id: string;
+  id: number;
   email: string;
   fullName: string;
-  role: 'super_admin' | 'admin' | 'employee' | 'client';
-  tenantId: string;
+  role: UserRole;
+  tenantId: number;
 }
 
 export interface LoginCredentials {
   email: string;
-  password?: string;
-  role?: string;
+  password: string;
+}
+
+export interface RegistrationRequest {
+  name: string;
+  email: string;
+  phone?: string;
+  password: string;
+  confirm_password: string;
+}
+
+export interface RegistrationResponse {
+  message: string;
+  user: {
+    id: number;
+    email: string;
+    name: string;
+    phone: string | null;
+    is_active: boolean;
+    role: UserRole | null;
+  };
 }
 
 export interface AuthResponse {
@@ -22,4 +48,3 @@ export interface AuthState {
   user: User | null;
   token: string | null;
 }
-

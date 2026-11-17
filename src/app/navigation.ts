@@ -1,11 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  LayoutDashboard, MessageSquare, UserPlus, Users, CalendarClock,
-  FolderKanban, CheckSquare, FileText, Wallet, Receipt,
-  Workflow, ShieldAlert, History, RefreshCw, UserCog, ListTodo,
-  BarChart3, Plug, ShieldCheck, Settings, FileLock2, ScrollText,
-  Briefcase, Building2, FileCheck, Bot, FileStack, GitFork, AlertOctagon,
-} from 'lucide-react';
+  LayoutDashboard, MessageSquare, UserPlus,Users,CalendarClock,FolderKanban, CheckSquare,FileText,Wallet,
+  Receipt,Workflow, ShieldAlert,History,RefreshCw,UserCog,ListTodo,BarChart3,Plug,ShieldCheck,Settings,FileLock2,ScrollText,
+  Briefcase,Building2,FileCheck,Bot,FileStack,GitFork,AlertOctagon,ClipboardList,} from 'lucide-react';
 import {
   ENABLE_WHATSAPP, ENABLE_MSME_UDYAM, ENABLE_FIELD_MAPPING,
   ENABLE_PROCESSING_QUEUE, ENABLE_REPORTS,
@@ -31,9 +28,9 @@ export const navSections: NavSection[] = [
     items: [
       ...(ENABLE_WHATSAPP
         ? [
-            { label: 'WhatsApp Inbox', path: '/inbox', icon: MessageSquare },
-            { label: 'WhatsApp Automation', path: '/whatsapp-automation', icon: Bot },
-          ]
+          { label: 'WhatsApp Inbox', path: '/inbox', icon: MessageSquare },
+          { label: 'WhatsApp Automation', path: '/whatsapp-automation', icon: Bot },
+        ]
         : []),
       { label: 'Leads', path: '/leads', icon: UserPlus },
       { label: 'Customers', path: '/customers', icon: Users },
@@ -82,23 +79,33 @@ export const navSections: NavSection[] = [
   {
     title: 'Team',
     items: [
-      { label: 'Employees', path: '/team/employees', icon: UserCog },
+      { label: 'Groups', path: '/team/groups', icon: Users },
       { label: 'Tasks', path: '/team/tasks', icon: ListTodo },
     ],
   },
   ...(ENABLE_REPORTS
     ? [
-        {
-          title: 'Reports',
-          items: [{ label: 'Operational Reports', path: '/reports', icon: BarChart3 }],
-        },
-      ]
+      {
+        title: 'Reports',
+        items: [{ label: 'Operational Reports', path: '/reports', icon: BarChart3 }],
+      },
+    ]
     : []),
   {
     title: 'Administration',
     items: [
       { label: 'Integrations', path: '/admin/integrations', icon: Plug },
       { label: 'Users & Roles', path: '/admin/users', icon: Users },
+      {
+        label: 'Employee Management',
+        path: '/admin/employee-management',
+        icon: Briefcase,
+      },
+      {
+      label: 'User Requests',
+      path: '/admin/user-requests',
+      icon: ClipboardList,
+     },
       { label: 'Settings', path: '/admin/settings', icon: Settings },
       { label: 'Security & Retention', path: '/admin/security', icon: ShieldCheck },
       { label: 'Audit Logs', path: '/admin/audit', icon: ScrollText },

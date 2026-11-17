@@ -7,7 +7,11 @@ import { getApplication, getValidationChecks } from '../../../data/mockData';
 export function ValidationPage() {
   const { applicationId } = useParams();
   const navigate = useNavigate();
-  const app = getApplication(applicationId);
+  const numericApplicationId = applicationId ? Number(applicationId) : NaN;
+  const app =
+    Number.isInteger(numericApplicationId) && numericApplicationId > 0
+      ? getApplication(numericApplicationId)
+      : undefined;
 
   if (!app) {
     return (

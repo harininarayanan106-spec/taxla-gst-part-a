@@ -1,0 +1,14 @@
+#!/bin/sh
+echo ""
+echo "=========================================================="
+echo "  [TAXLA] Git pull complete. Rebuilding frontend Docker container..."
+echo "=========================================================="
+docker compose up -d --build
+
+echo "Cleaning up old unused Docker images..."
+docker image prune -f
+
+echo "✓ Frontend updated & disk cleaned! Refresh: http://localhost:3000"
+echo "=========================================================="
+echo ""
+

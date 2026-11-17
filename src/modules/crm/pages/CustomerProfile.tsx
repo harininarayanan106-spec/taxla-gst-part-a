@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Phone, Mail, Building2, MapPin, Plus, MessageSquare, Smartphone, ShieldCheck, FileText, Users } from 'lucide-react';
@@ -9,7 +10,10 @@ import { ENABLE_WHATSAPP, ENABLE_PROCESSING_QUEUE } from '../../../config/featur
 export function CustomerProfile() {
   const { customerId } = useParams();
   const navigate = useNavigate();
-  const customer = customers.find(c => c.id === customerId);
+  const numericCustomerId = customerId ? Number(customerId) : NaN;
+  const customer = Number.isInteger(numericCustomerId)
+    ? customers.find(c => c.id === numericCustomerId)
+    : undefined;
 
   if (!customer) {
     return (
@@ -28,7 +32,12 @@ export function CustomerProfile() {
     );
   }
 
-  const emp = getEmployee(customer.assignedTo);
+  const emp = getEmployee(customer.assignedTo) ?? {
+    name: 'Unassigned',
+    initials: 'U',
+    role: 'Not assigned',
+  };
+
   const [tab, setTab] = useState('overview');
   const custApps = applications.filter(a => a.customerId === customer.id);
   const conv = conversations.find(c => c.customerId === customer.id || c.name === customer.name);

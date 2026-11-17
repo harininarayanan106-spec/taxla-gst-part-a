@@ -24,12 +24,12 @@ export const crmService = {
       return await apiClient<FollowUp[]>('/crm/follow-ups');
     } catch {
       return mockLeads
-        .filter(l => l.nextFollowUp)
-        .map(l => ({
-          id: `fu-${l.id}`,
-          leadId: l.id,
+        .filter((l) => l.nextFollowUp)
+        .map((l, index) => ({
+          id: index + 1,
+          leadId: Number(l.id),
           leadName: l.name,
-          scheduledAt: l.nextFollowUp,
+          scheduledAt: l.nextFollowUp!,
           notes: `Follow-up regarding ${l.service}`,
           completed: false,
         }));

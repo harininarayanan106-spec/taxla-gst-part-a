@@ -10,11 +10,11 @@ export type ApplicationStage =
   | 'failed';
 
 export interface StatutoryApplication {
-  id: string;
+  id: number;
   referenceNumber: string;
   serviceCode: string;
   serviceName: string;
-  customerId: string;
+  customerId: number;
   customerName: string;
   stage: ApplicationStage;
   status: string;
@@ -23,4 +23,3 @@ export interface StatutoryApplication {
   createdAt: string;
   updatedAt: string;
 }
-

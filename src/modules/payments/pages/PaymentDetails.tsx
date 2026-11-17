@@ -7,7 +7,10 @@ import { getPayment, getCustomer, getApplication } from '../../../data/mockData'
 export function PaymentDetails() {
   const { paymentId } = useParams();
   const navigate = useNavigate();
-  const p = getPayment(paymentId);
+  const numericPaymentId = paymentId ? Number(paymentId) : NaN;
+  const p = Number.isInteger(numericPaymentId)
+    ? getPayment(numericPaymentId)
+    : undefined;
 
   if (!p) {
     return (

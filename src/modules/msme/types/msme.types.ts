@@ -6,7 +6,7 @@ export interface MsmeReadinessItem {
 }
 
 export interface UdyamApplication {
-  id: string;
+  id: number;
   applicationNumber: string;
   enterpriseName: string;
   enterpriseType: 'Micro' | 'Small' | 'Medium';
@@ -16,4 +16,3 @@ export interface UdyamApplication {
   status: 'draft' | 'submitted' | 'approved' | 'rejected';
   createdAt: string;
 }
-
