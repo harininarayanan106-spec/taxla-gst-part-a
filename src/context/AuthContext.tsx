@@ -5,9 +5,16 @@ import type { User, LoginCredentials } from '@/modules/auth';
 
 export type UserRole =
   | 'Admin'
-  | 'Operation lead'
-  | 'Reviwer'
-  | 'Assosiate';
+  | 'Associate'
+  | 'Operational Lead'
+  | 'Reviewer';
+
+export interface Role {
+  id: number;
+  name: string;
+  code: string;
+  description?: string | null;
+}
 
 interface AuthContextType {
   user: User | null;

@@ -10,19 +10,89 @@ import type {
 } from '../types/auth.types';
 import { AUTH_STORAGE_KEYS } from '../constants/auth.constants';
 
-interface BackendLoginUser {
+interface BackendRole {
+  id: number;
+  name: string;
+  code: string;
+  description?: string | null;
+}
+
+interface BackendAuthUser {
   id: number;
   email: string;
   name: string;
   phone: string | null;
   is_active: boolean;
-  role: string;
+  role_id: number;
+  role: BackendRole | string | null;
 }
 
 interface BackendLoginResponse {
   token: string;
   token_type: string;
-  user: BackendLoginUser;
+  user: BackendAuthUser;
+}
+
+interface BackendRegistrationResponse {
+  message: string;
+  user: BackendAuthUser;
+}
+
+const ROLE_CODE_TO_LABEL: Record<string, UserRole> = {
+  admin: 'Admin',
+  associate: 'Associate',
+  ops_lead: 'Operational Lead',
+  review_officer: 'Reviewer',
+};
+
+function normalizeRole(role: BackendAuthUser['role']): UserRole | null {
+  if (typeof role === 'string') {
+    return isValidRole(role) ? role : null;
+  }
+
+  if (!role) {
+    return null;
+  }
+
+  return (
+    ROLE_CODE_TO_LABEL[role.code] ??
+    (isValidRole(role.name) ? role.name : null)
+  );
+}
+
+function isBackendAuthUser(
+  user: BackendAuthUser | undefined,
+): user is BackendAuthUser {
+  return Boolean(
+    user &&
+      typeof user.id === 'number' &&
+      typeof user.email === 'string' &&
+      typeof user.name === 'string' &&
+      (user.phone === null || typeof user.phone === 'string') &&
+      typeof user.is_active === 'boolean' &&
+      typeof user.role_id === 'number' &&
+      (user.role === null ||
+        typeof user.role === 'string' ||
+        (typeof user.role === 'object' &&
+          typeof user.role.id === 'number' &&
+          typeof user.role.code === 'string' &&
+          typeof user.role.name === 'string')),
+  );
+}
+
+function toFrontendUser(user: BackendAuthUser): User {
+  const role = normalizeRole(user.role);
+  if (!role) {
+    throw new Error('Unsupported user role received from server');
+  }
+
+  return {
+    id: user.id,
+    email: user.email,
+    fullName: user.name,
+    role,
+    tenantId: 0,
+  };
 }
 
 export interface ChangePasswordRequest {
@@ -51,7 +121,7 @@ export const authService = {
   async register(
     request: RegistrationRequest,
   ): Promise<RegistrationResponse> {
-    const response = await apiClient<RegistrationResponse>(
+    const response = await apiClient<BackendRegistrationResponse>(
       ENDPOINTS.AUTH.REGISTER,
       {
         method: 'POST',
@@ -61,24 +131,27 @@ export const authService = {
 
     if (
       typeof response?.message !== 'string' ||
-      !response.user ||
-      typeof response.user.id !== 'number' ||
-      typeof response.user.email !== 'string' ||
-      typeof response.user.name !== 'string' ||
-      typeof response.user.is_active !== 'boolean' ||
-      !(
-        response.user.phone === null ||
-        typeof response.user.phone === 'string'
-      ) ||
-      !(
-        response.user.role === null ||
-        isValidRole(response.user.role)
-      )
+      !isBackendAuthUser(response.user)
     ) {
       throw new Error('Unexpected registration response');
     }
 
-    return response;
+    const role = normalizeRole(response.user.role);
+    if (!role) {
+      throw new Error('Unsupported user role received from server');
+    }
+
+    return {
+      message: response.message,
+      user: {
+        id: response.user.id,
+        email: response.user.email,
+        name: response.user.name,
+        phone: response.user.phone,
+        is_active: response.user.is_active,
+        role,
+      },
+    };
   },
 
   async login(
@@ -92,35 +165,13 @@ export const authService = {
       },
     );
 
-    if (
-      !response?.token ||
-      !response.user ||
-      typeof response.user.id !== 'number' ||
-      typeof response.user.email !== 'string' ||
-      typeof response.user.name !== 'string' ||
-      typeof response.user.role !== 'string'
-    ) {
+    if (!response?.token || !isBackendAuthUser(response.user)) {
       throw new Error('Invalid login response from server');
     }
 
-    const backendUser = response.user;
-
-    if (!isValidRole(backendUser.role)) {
-      throw new Error(
-        `Unsupported user role received from server: ${backendUser.role}`,
-      );
-    }
-
-    const user: User = {
-      id: backendUser.id,
-      email: backendUser.email,
-      fullName: backendUser.name,
-      role: backendUser.role,
-      tenantId: 0,
-    };
+    const user = toFrontendUser(response.user);
 
     setAuthToken(response.token);
-
     localStorage.setItem(
       AUTH_STORAGE_KEYS.USER,
       JSON.stringify(user),

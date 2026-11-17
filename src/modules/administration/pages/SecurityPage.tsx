@@ -1,25 +1,97 @@
+
 import { Card, PageHeader, Badge } from '../../../components/ui';
 
+type SecuritySection = {
+  label: string;
+  status: string;
+  desc: string;
+  implemented: boolean;
+};
+
 export function SecurityPage() {
-  const sections = [
-    { label: 'Two-factor authentication', status: 'Enabled', desc: 'Required for all administrative accounts.' },
-    { label: 'Session timeout', status: '30 minutes', desc: 'Automatic logout after inactivity.' },
-    { label: 'Password policy', status: 'Enforced', desc: 'Minimum 12 characters, mixed case, special character.' },
-    { label: 'Sensitive data masking', status: 'Active', desc: 'Aadhaar and PAN numbers are masked in directory views.' },
-    { label: 'Document retention', status: '7 years', desc: 'Documents retained per statutory requirements.' },
-    { label: 'Export permissions', status: 'Admin only', desc: 'Data exports restricted to authorised roles.' },
+  const sections: SecuritySection[] = [
+    {
+      label: 'Two-factor authentication',
+      status: 'Verify implementation',
+      desc: 'Two-factor authentication for administrative accounts.',
+      implemented: false,
+    },
+    {
+      label: 'Session timeout',
+      status: '30 minutes',
+      desc: 'Automatic logout after 30 minutes of inactivity.',
+      implemented: false,
+    },
+    {
+      label: 'Password policy',
+      status: 'Verify implementation',
+      desc: 'Minimum 12 characters, uppercase, lowercase and special character.',
+      implemented: false,
+    },
+    {
+      label: 'Sensitive data masking',
+      status: 'Verify implementation',
+      desc: 'Aadhaar and PAN numbers should be masked in directory views and API responses.',
+      implemented: false,
+    },
+    {
+      label: 'Document retention',
+      status: '7 years',
+      desc: 'Document retention according to the organisation’s approved retention policy.',
+      implemented: false,
+    },
+    {
+      label: 'Export permissions',
+      status: 'Admin only',
+      desc: 'Restrict sensitive data exports to authorised administrators.',
+      implemented: false,
+    },
   ];
+
   return (
     <div>
-      <PageHeader title="Security & Retention" subtitle="Data handling policies and security settings." breadcrumbs={[{ label: 'Administration' }, { label: 'Security' }]} />
+      <PageHeader
+        title="Security & Retention"
+        subtitle="Data handling policies and security settings."
+        breadcrumbs={[
+          { label: 'Administration' },
+          { label: 'Security' },
+        ]}
+      />
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {sections.map(s => (
-          <Card key={s.label} pad>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <h3 style={{ fontSize: 14 }}>{s.label}</h3>
-              <Badge variant="success" size="sm">{s.status}</Badge>
+        {sections.map((section) => (
+          <Card key={section.label} pad>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+                marginBottom: 6,
+              }}
+            >
+              <h3 style={{ fontSize: 14 }}>
+                {section.label}
+              </h3>
+
+              <Badge
+                variant={section.implemented ? 'success' : 'warning'}
+                size="sm"
+              >
+                {section.status}
+              </Badge>
             </div>
-            <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>{s.desc}</p>
+
+            <p
+              style={{
+                fontSize: 12,
+                color: 'var(--text-muted)',
+                lineHeight: 1.5,
+              }}
+            >
+              {section.desc}
+            </p>
           </Card>
         ))}
       </div>

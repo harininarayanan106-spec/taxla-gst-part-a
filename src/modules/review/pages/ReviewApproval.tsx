@@ -1,3 +1,4 @@
+
 import { Link, useNavigate } from 'react-router-dom';
 import { CheckCircle2, FileCheck, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { Card, Badge, Button, PageHeader } from '../../../components/ui';
@@ -26,7 +27,9 @@ export function ReviewApproval() {
   }
 
   const customer = getCustomer(app.customerId);
-  const reviewer = getEmployee(app.assignedTo);
+  const reviewer = getEmployee(app.assignedTo) ?? {
+    name: 'Unassigned',
+  };
   const snapshots = getSnapshotsByApp(app.id);
 
   const checklist = [

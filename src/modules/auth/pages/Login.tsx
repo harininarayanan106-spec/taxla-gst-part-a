@@ -19,6 +19,7 @@ import { Button } from '../../../components/ui';
 import { BrandLogo, LOGO_SQUARE } from '../../../components/BrandLogo';
 import { useAuthContext } from '@/context/AuthContext';
 import { TaxlaApiError } from '@/services/api';
+import type { UserRole } from '../types/auth.types';
 
 type LoginFeedbackType =
   | 'pending'
@@ -43,8 +44,44 @@ export function Login() {
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<LoginFeedback | null>(null);
 
+  // Role-based navigation
+  const navigateByRole = (role: UserRole) => {
+    switch (role) {
+      case 'Admin':
+        navigate('/dashboard', { replace: true });
+        break;
+
+      case 'Operational Lead':
+        navigate('/dashboard', { replace: true });
+        break;
+
+      case 'Reviewer':
+        navigate('/dashboard', { replace: true });
+        break;
+
+      case 'Associate':
+        navigate('/dashboard', { replace: true });
+        break;
+
+      default: {
+        const unsupportedRole: never = role;
+        console.error('Unsupported role:', unsupportedRole);
+
+        setFeedback({
+          type: 'error',
+          title: 'Access Denied',
+          message:
+            'Your account has an unsupported role. Please contact your administrator.',
+        });
+      }
+    }
+  };
+
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (loading) return;
+
     setFeedback(null);
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -66,16 +103,16 @@ export function Login() {
         password,
       });
 
-      console.log('Authenticated user:', response.user);
-
-      navigate('/dashboard', { replace: true });
+      navigateByRole(response.user.role);
     } catch (err: unknown) {
-      console.error('Login error:', err);
-
       const apiError = err instanceof TaxlaApiError ? err : null;
       const statusCode = apiError?.statusCode;
       const normalizedMessage = (apiError?.message || '').toLowerCase();
-      const serverMessage = apiError?.message || (err instanceof Error ? err.message : '');
+
+      const serverMessage =
+        apiError?.message ||
+        (err instanceof Error ? err.message : '');
+
       const errorCode = apiError?.code?.toUpperCase() || '';
 
       // 1. Pending admin approval
@@ -128,9 +165,9 @@ export function Login() {
         });
       }
 
-      // 4. Actual network/connection failures
+      // 4. Network/connection failures
       else if (
-        apiError?.statusCode === 0 ||
+        statusCode === 0 ||
         errorCode === 'NETWORK_ERROR' ||
         errorCode === 'ERR_NETWORK' ||
         errorCode === 'ECONNABORTED' ||
@@ -210,6 +247,8 @@ export function Login() {
         };
     }
   };
+
+  const feedbackStyles = getFeedbackStyles();
 
   return (
     <div
@@ -333,35 +372,17 @@ export function Login() {
               color: '#D4D4D4',
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <CheckCircle2 size={14} style={{ color: '#F77E0D' }} />
               <span>Unified WhatsApp-to-CRM Statutory Ingestion</span>
             </div>
 
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <CheckCircle2 size={14} style={{ color: '#F77E0D' }} />
               <span>AI Document Intelligence & Optical Extraction</span>
             </div>
 
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <CheckCircle2 size={14} style={{ color: '#F77E0D' }} />
               <span>Zero-Loss Automated Reconciliation & Auditing</span>
             </div>
@@ -550,16 +571,16 @@ export function Login() {
                   alignItems: 'flex-start',
                   gap: 10,
                   padding: '12px 14px',
-                  background: getFeedbackStyles().background,
-                  border: getFeedbackStyles().border,
+                  background: feedbackStyles.background,
+                  border: feedbackStyles.border,
                   borderRadius: 'var(--radius-md)',
                   fontSize: 13,
-                  color: getFeedbackStyles().color,
+                  color: feedbackStyles.color,
                   lineHeight: 1.6,
                 }}
               >
                 <div style={{ flexShrink: 0, marginTop: 2 }}>
-                  {getFeedbackStyles().icon}
+                  {feedbackStyles.icon}
                 </div>
 
                 <div>

@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
@@ -37,7 +38,10 @@ export function ReviewQueue() {
           <tbody>
             {filtered.map(app => {
               const cust = getCustomer(app.customerId);
-              const emp = getEmployee(app.assignedTo);
+              const emp = getEmployee(app.assignedTo) ?? {
+                initials: 'U',
+                name: 'Unassigned',
+              };
               return (
                 <tr key={app.id} className="clickable" onClick={() => navigate(`/applications/${app.id}`)}>
                   <td style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 500 }}>{app.ref}</td>

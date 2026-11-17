@@ -48,10 +48,31 @@ export const ENDPOINTS = {
     OCR: '/documents/ocr',
   },
   USER_APPROVALS: {
-  PENDING: '/admin/user-approvals/pending',
-  APPROVE: (userId: number) =>
-    `/admin/user-approvals/${userId}/approve`,
-  REJECT: (userId: number) =>
-    `/admin/user-approvals/${userId}/reject`,
-},
+    PENDING: '/admin/user-approvals/pending',
+    APPROVE: (userId: number) =>
+      `/admin/user-approvals/${userId}/approve`,
+    REJECT: (userId: number) =>
+      `/admin/user-approvals/${userId}/reject`,
+  },
+
+  ROLES: {
+    BASE: '/roles',
+    BY_ID: (roleId: number) => `/roles/${roleId}`,
+  },
+
+  GROUPS: {
+    BASE: '/groups/',
+    AVAILABLE_USERS: '/groups/available-users',
+    BY_ID: (groupId: number) => `/groups/${groupId}`,
+    MEMBERS: (groupId: number) => `/groups/${groupId}/members`,
+    MEMBER: (groupId: number, userId: number) =>
+      `/groups/${groupId}/members/${userId}`,
+    TASKS: (groupId: number) => `/groups/${groupId}/tasks`,
+    TASK: (groupId: number, taskId: number) =>
+      `/groups/${groupId}/tasks/${taskId}`,
+    TASK_STATUS: (groupId: number, taskId: number) =>
+      `/groups/${groupId}/tasks/${taskId}/status`,
+    TASK_ASSIGNEE: (groupId: number, taskId: number) =>
+      `/groups/${groupId}/tasks/${taskId}/assignee`,
+  },
 } as const;

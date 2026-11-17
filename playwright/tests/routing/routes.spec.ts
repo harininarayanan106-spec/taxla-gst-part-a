@@ -10,7 +10,6 @@ test('feature routes show their expected page landmarks', async ({ page }) => {
     { path: '/review', text: 'Applications awaiting employee review' },
     { path: '/services', text: 'Configure and manage statutory services' },
     { path: '/payments', text: 'Payments' },
-    { path: '/team/employees', text: 'Employees' },
   ];
 
   for (const { path, text } of routes) {

@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarClock } from 'lucide-react';
@@ -35,7 +36,9 @@ export function FollowUps() {
               </tr>
             ) : (
               followUpLeads.map(l => {
-                const emp = getEmployee(l.assignedTo);
+                const emp = getEmployee(l.assignedTo) ?? {
+                  name: 'Unassigned',
+                };
                 const isOverdue = new Date(l.nextFollowUp) < new Date();
                 return (
                   <tr key={l.id} className="clickable" onClick={() => navigate(`/leads/${l.id}`)}>

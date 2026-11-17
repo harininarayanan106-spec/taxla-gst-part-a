@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Plus, Search, Smartphone, SlidersHorizontal, FolderKanban } from 'lucide-react';
@@ -174,7 +175,11 @@ export function ApplicationsPage() {
             ) : (
               filtered.map(app => {
                 const cust = getCustomer(app.customerId);
-                const emp = getEmployee(app.assignedTo);
+                const emp = getEmployee(app.assignedTo) ?? {
+                  name: 'Unassigned',
+                  initials: 'U',
+                };
+
                 return (
                   <tr key={app.id} className="clickable" onClick={() => navigate(`/applications/${app.id}`)}>
                     <td style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 600 }}>{app.ref}</td>

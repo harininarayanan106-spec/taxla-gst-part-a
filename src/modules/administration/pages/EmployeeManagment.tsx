@@ -531,6 +531,7 @@ export function EmployeeManagment() {
     event: FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
+
     if (!passwordEmployee) return;
 
     setPasswordError('');
@@ -614,6 +615,7 @@ export function EmployeeManagment() {
             style={primaryButtonStyle}
             onClick={() => {
               resetForm();
+              setError('');
               setShowAddModal(true);
             }}
           >
@@ -1094,7 +1096,7 @@ export function EmployeeManagment() {
                           <Eye size={16} />
                         </button>
 
-                        {/* Checkbox: checked = Active, unchecked = Disabled */}
+                        {/* Checked = Active, Unchecked = Disabled */}
                         <label
                           style={{
                             display: 'inline-flex',
@@ -1126,9 +1128,9 @@ export function EmployeeManagment() {
                                 ? `Deactivate ${employee.name}`
                                 : `Activate ${employee.name}`
                             }
-                            onChange={() =>
-                              setStatusConfirmation(employee)
-                            }
+                            onChange={() => {
+                              setStatusConfirmation(employee);
+                            }}
                           />
                         </label>
 
@@ -1236,7 +1238,9 @@ export function EmployeeManagment() {
               : 'Activate Employee'
           }
           onClose={() => {
-            if (!confirmingStatus) setStatusConfirmation(null);
+            if (!confirmingStatus) {
+              setStatusConfirmation(null);
+            }
           }}
           zIndex={1100}
         >
@@ -1300,7 +1304,9 @@ export function EmployeeManagment() {
         <Modal
           title="Add New Employee"
           onClose={() => {
-            if (!creating) setShowAddModal(false);
+            if (!creating) {
+              setShowAddModal(false);
+            }
           }}
         >
           <form onSubmit={handleCreateEmployee}>
@@ -1395,7 +1401,7 @@ export function EmployeeManagment() {
                 type="password"
                 required
                 minLength={8}
-                maxLength={72}
+                autoComplete="new-password"
                 placeholder="Minimum 8 characters"
                 value={formData.password}
                 onChange={(event) =>
@@ -1411,7 +1417,8 @@ export function EmployeeManagment() {
                   margin: '6px 0 0',
                 }}
               >
-                The password will be securely hashed by the backend.
+                Minimum 8 characters. Maximum 72 UTF-8 bytes.
+                The backend securely hashes the password.
               </p>
             </div>
 
@@ -1517,7 +1524,8 @@ export function EmployeeManagment() {
                   margin: '6px 0 0',
                 }}
               >
-                The password will be securely hashed before it is stored.
+                Minimum 8 characters. Maximum 72 UTF-8 bytes.
+                The password is securely hashed before storage.
               </p>
             </div>
 
@@ -1574,7 +1582,9 @@ export function EmployeeManagment() {
         <Modal
           title="Confirm Role Update"
           onClose={() => {
-            if (!roleUpdating) setConfirmRoleUpdate(false);
+            if (!roleUpdating) {
+              setConfirmRoleUpdate(false);
+            }
           }}
           zIndex={1100}
         >
@@ -1680,7 +1690,7 @@ export function EmployeeManagment() {
         <Modal
           title="Employee Details"
           onClose={() => {
-            if (!roleUpdating) {
+            if (!roleUpdating && !confirmRoleUpdate) {
               setSelectedEmployee(null);
               setError('');
             }
@@ -1789,7 +1799,10 @@ export function EmployeeManagment() {
                   roleUpdating ||
                   roleDraft === selectedEmployee.role
                 }
-                onClick={() => setConfirmRoleUpdate(true)}
+                onClick={() => {
+                  setError('');
+                  setConfirmRoleUpdate(true);
+                }}
                 style={{
                   ...primaryButtonStyle,
                   width: '100%',
@@ -1834,10 +1847,10 @@ export function EmployeeManagment() {
           >
             <button
               type="button"
-              disabled={roleUpdating}
+              disabled={roleUpdating || confirmRoleUpdate}
               style={{
                 ...secondaryButtonStyle,
-                opacity: roleUpdating ? 0.5 : 1,
+                opacity: roleUpdating || confirmRoleUpdate ? 0.5 : 1,
               }}
               onClick={() => {
                 setSelectedEmployee(null);
