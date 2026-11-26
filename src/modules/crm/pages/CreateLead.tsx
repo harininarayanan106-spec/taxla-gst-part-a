@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, AlertTriangle } from 'lucide-react';
 import { Button, Card, Field, PageHeader } from '../../../components/ui';
-import { customers, employees, addLeadAsync } from '../../../data/mockData';
+import { customers, employees, addLeadAsync, syncDatabaseState } from '../../../data/mockData';
 
 export function CreateLead() {
   const navigate = useNavigate();
@@ -17,6 +17,23 @@ export function CreateLead() {
   const [nextFollowUp, setNextFollowUp] = useState('');
   const [showDuplicate, setShowDuplicate] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    syncDatabaseState();
+    const handleUpdate = () => setRefreshKey(k => k + 1);
+    window.addEventListener('taxla-data-updated', handleUpdate);
+    return () => window.removeEventListener('taxla-data-updated', handleUpdate);
+  }, []);
+
+  useEffect(() => {
+    if (!assignedTo) {
+      const defaultEmp = employees.find(e => e.status === 'active') || employees[0];
+      if (defaultEmp) {
+        setAssignedTo(defaultEmp.id);
+      }
+    }
+  }, [assignedTo, employees]);
 
   const checkDuplicate = (v: string) => {
     setPhone(v);
@@ -134,8 +151,14 @@ export function CreateLead() {
               value={assignedTo ?? ''}
               onChange={e => setAssignedTo(e.target.value ? Number(e.target.value) : null)}
             >
-              {employees.filter(e => e.status === 'active').map(e => (
-                <option key={e.id} value={e.id}>{e.name}</option>
+              <option value="" disabled>Select an employee</option>
+              {(employees.filter(e => e.status === 'active').length > 0
+                ? employees.filter(e => e.status === 'active')
+                : employees
+              ).map(e => (
+                <option key={e.id} value={e.id}>
+                  {e.name} – {e.email || e.role}{e.email && e.role ? ` (${e.role})` : ''}
+                </option>
               ))}
             </select>
           </Field>

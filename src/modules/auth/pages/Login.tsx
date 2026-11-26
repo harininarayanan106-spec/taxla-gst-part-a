@@ -46,6 +46,13 @@ export function Login() {
 
   // Role-based navigation
   const navigateByRole = (role: UserRole) => {
+    // Return to the page that triggered the login (set by apiClient on a 401).
+    // Only same-app paths are honoured, never "//host" or absolute URLs.
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login')) {
+      navigate(next, { replace: true });
+      return;
+    }
     switch (role) {
       case 'Admin':
         navigate('/dashboard', { replace: true });

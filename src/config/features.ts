@@ -25,6 +25,11 @@ export const FEATURE_FLAGS = {
 
   // Operational Reports (/reports)
   ENABLE_REPORTS: false,
+
+  // Statutory fee payment verification — the "Statutory fee payment verified"
+  // row in the Statutory Approval Readiness Checklist (application workspace).
+  // Set to true to re-enable the payment check in the readiness checklist.
+  ENABLE_PAYMENT_VERIFICATION: false,
 } as const;
 
 export const ENABLE_WHATSAPP: boolean = FEATURE_FLAGS.ENABLE_WHATSAPP;
@@ -32,3 +37,4 @@ export const ENABLE_MSME_UDYAM: boolean = FEATURE_FLAGS.ENABLE_MSME_UDYAM;
 export const ENABLE_FIELD_MAPPING: boolean = FEATURE_FLAGS.ENABLE_FIELD_MAPPING;
 export const ENABLE_PROCESSING_QUEUE: boolean = FEATURE_FLAGS.ENABLE_PROCESSING_QUEUE;
 export const ENABLE_REPORTS: boolean = FEATURE_FLAGS.ENABLE_REPORTS;
+export const ENABLE_PAYMENT_VERIFICATION: boolean = FEATURE_FLAGS.ENABLE_PAYMENT_VERIFICATION;

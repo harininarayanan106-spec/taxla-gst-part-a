@@ -7,9 +7,17 @@ export interface BackendApplication {
   application_number: string;
   customer_id: number;
   service_version_id: number;
+  assigned_to_user_id?: number | null;
   customer_name?: string | null;
+  customer_business?: string | null;
+  customer_phone?: string | null;
+  customer_email?: string | null;
+  customer_city?: string | null;
   service_code?: string | null;
   service_name?: string | null;
+  assigned_to_user_name?: string | null;
+  assigned_to_user_email?: string | null;
+  assigned_to_user_role?: string | null;
   stage: string;
   priority: string;
   payment_status: string;
@@ -24,6 +32,7 @@ export interface BackendApplicationCreate {
   customer_phone?: string;
   service_version_id?: number;
   service_code?: string;
+  assigned_to_user_id?: number | null;
   priority?: string;
   stage?: string;
   payment_status?: string;

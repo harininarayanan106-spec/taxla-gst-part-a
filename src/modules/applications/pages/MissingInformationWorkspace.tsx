@@ -1,15 +1,21 @@
-
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Send,
   CheckCircle2,
   FileText,
+  RotateCw,
 } from 'lucide-react';
 import { PageHeader, Card, Button, Badge } from '@/components';
 import { EmptyState } from '@/components/feedback/EmptyState';
-import { getApplication, getCustomer } from '@/data/mockData';
+import { applicationsApi, type BackendApplication } from '../../../services/api/applications.service';
+import { crmApi, type BackendCustomer } from '../../../services/api/crm.service';
+import {
+  requirementsApi,
+  type MissingItem,
+  type CompletenessInfo,
+} from '../../../services/api/requirements.service';
 import {
   RequestInformationDrawer,
   type MissingIssue,
@@ -19,20 +25,76 @@ export function MissingInformationWorkspace() {
   const { applicationId } = useParams();
   const navigate = useNavigate();
 
+  const [app, setApp] = useState<BackendApplication | null>(null);
+  const [customer, setCustomer] = useState<BackendCustomer | null>(null);
+  const [completeness, setCompleteness] = useState<CompletenessInfo | null>(null);
   const [issues, setIssues] = useState<MissingIssue[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  // React Router params are strings. Convert to a numeric application ID.
-  const numericApplicationId =
-    applicationId !== undefined ? Number(applicationId) : NaN;
+  const numericApplicationId = applicationId !== undefined ? Number(applicationId) : NaN;
 
-  const app =
-    Number.isInteger(numericApplicationId) && numericApplicationId > 0
-      ? getApplication(numericApplicationId)
-      : undefined;
+  const loadData = useCallback(async () => {
+    if (!numericApplicationId || isNaN(numericApplicationId)) {
+      setLoadError('Invalid application ID');
+      setIsLoading(false);
+      return;
+    }
 
-  if (!app) {
+    setIsLoading(true);
+    setLoadError(null);
+
+    try {
+      const appData = await applicationsApi.getApplicationById(numericApplicationId);
+      setApp(appData);
+
+      if (appData.customer_id) {
+        try {
+          const customers = await crmApi.getCustomers();
+          const found = customers.find(c => c.id === appData.customer_id);
+          if (found) setCustomer(found);
+        } catch (e) {
+          console.warn('Customer load failed', e);
+        }
+      }
+
+      const missData = await requirementsApi.getMissingInformation(numericApplicationId);
+      const mappedIssues: MissingIssue[] = missData.missing_items.map((item: MissingItem, idx: number) => ({
+        id: idx + 1,
+        type: 'field',
+        title: item.label,
+        reason: item.reason,
+        status: 'pending_intake',
+        selected: false,
+      }));
+      setIssues(mappedIssues);
+
+      const compData = await requirementsApi.getCompleteness(numericApplicationId);
+      setCompleteness(compData);
+    } catch (err: any) {
+      console.error('Failed to load missing information workspace:', err);
+      setLoadError(err?.message || 'Failed to load application');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [numericApplicationId]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  if (isLoading) {
+    return (
+      <Card style={{ padding: 48, textAlign: 'center', color: 'var(--text-muted)' }}>
+        <RotateCw size={28} className="spin" style={{ margin: '0 auto 12px' }} />
+        <p style={{ fontSize: 14 }}>Loading missing information requests...</p>
+      </Card>
+    );
+  }
+
+  if (loadError || !app) {
     return (
       <div>
         <PageHeader
@@ -46,7 +108,7 @@ export function MissingInformationWorkspace() {
         <EmptyState
           icon={<FileText size={48} />}
           title="Application Not Found"
-          description="The requested application could not be found."
+          description={loadError || "The requested application could not be found."}
           action={
             <Button
               variant="primary"
@@ -60,8 +122,8 @@ export function MissingInformationWorkspace() {
     );
   }
 
-  // Customer ID is a numeric foreign key.
-  const customer = getCustomer(app.customerId);
+  const customerName = customer?.display_name || app.customer_name || `Customer #${app.customer_id}`;
+  const customerPhone = customer?.phone || app.customer_phone || '';
 
   const toggleSelect = (id: number) => {
     setIssues((previousIssues) =>
@@ -78,7 +140,6 @@ export function MissingInformationWorkspace() {
     setSuccessBanner(
       'WhatsApp request dispatched! Customer will receive personalized interactive request.'
     );
-
     setTimeout(() => setSuccessBanner(null), 4000);
   };
 
@@ -98,11 +159,11 @@ export function MissingInformationWorkspace() {
       <PageHeader
         breadcrumbs={[
           { label: 'Applications', to: '/applications' },
-          { label: app.ref, to: `/applications/${app.id}` },
+          { label: app.application_number, to: `/applications/${app.id}` },
           { label: 'Missing Info & Requests' },
         ]}
-        title={`Missing Information & Document Request: ${app.ref}`}
-        subtitle={`Select missing fields or conflicting evidence to dispatch targeted WhatsApp requests to ${customer.name}.`}
+        title={`Missing Information & Document Request: ${app.application_number}`}
+        subtitle={`Select missing fields or conflicting evidence to dispatch targeted WhatsApp requests to ${customerName}.`}
         actions={
           <div style={{ display: 'flex', gap: 8 }}>
             <Button
@@ -264,7 +325,7 @@ export function MissingInformationWorkspace() {
               textTransform: 'uppercase',
             }}
           >
-            Confirmed Fields
+            Confirmed Mandatory Fields
           </div>
 
           <div
@@ -275,7 +336,7 @@ export function MissingInformationWorkspace() {
               marginTop: 4,
             }}
           >
-            {app.extractedFieldsCount || 0}
+            {completeness?.completed_mandatory || 0}
           </div>
 
           <div
@@ -285,7 +346,7 @@ export function MissingInformationWorkspace() {
               marginTop: 2,
             }}
           >
-            Verified & accepted
+            {completeness?.percentage || 0}% completed
           </div>
         </Card>
       </div>
@@ -349,136 +410,70 @@ export function MissingInformationWorkspace() {
               >
                 Deselect All
               </Button>
+
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => navigate(`/applications/${app.id}/requirements`)}
+              >
+                Fill in Form →
+              </Button>
             </div>
           )}
         </div>
 
         {issues.length === 0 ? (
-          <div
-            style={{
-              padding: '48px 20px',
-              textAlign: 'center',
-              color: 'var(--text-muted)',
-            }}
-          >
-            <CheckCircle2
-              size={36}
-              style={{
-                color: 'var(--success)',
-                margin: '0 auto 8px',
-              }}
-            />
-
-            <div
-              style={{
-                fontSize: 14,
-                fontWeight: 500,
-                color: 'var(--text-primary)',
-                marginBottom: 4,
-              }}
-            >
-              No missing information or conflicts
+          <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-muted)' }}>
+            <CheckCircle2 size={36} style={{ color: 'var(--success)', margin: '0 auto 8px' }} />
+            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
+              No outstanding information requests
             </div>
-
-            <p style={{ fontSize: 13 }}>
-              All required statutory items for {app.ref} are satisfied or
-              ready for processing.
+            <p style={{ fontSize: 13, marginTop: 4 }}>
+              All statutory requirements have been received and verified for {app.application_number}.
             </p>
           </div>
         ) : (
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
             {issues.map((issue) => (
               <div
                 key={issue.id}
                 onClick={() => toggleSelect(issue.id)}
                 style={{
-                  padding: '16px 20px',
+                  padding: '14px 20px',
                   borderBottom: '1px solid var(--border)',
                   display: 'flex',
-                  alignItems: 'flex-start',
+                  alignItems: 'center',
                   gap: 14,
                   cursor: 'pointer',
-                  background: issue.selected
-                    ? 'var(--orange-tint)'
-                    : 'transparent',
+                  background: issue.selected ? 'var(--orange-tint)' : 'transparent',
                 }}
               >
                 <input
                   type="checkbox"
-                  checked={issue.selected}
+                  className="checkbox"
+                  checked={issue.selected || false}
                   onChange={() => toggleSelect(issue.id)}
-                  onClick={(event) => event.stopPropagation()}
-                  style={{
-                    marginTop: 3,
-                    accentColor: 'var(--orange)',
-                    cursor: 'pointer',
-                  }}
+                  onClick={(e) => e.stopPropagation()}
                 />
-
                 <div style={{ flex: 1 }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                    }}
-                  >
-                    <span style={{ fontSize: 14, fontWeight: 600 }}>
-                      {issue.title}
-                    </span>
-
-                    <Badge
-                      variant={
-                        issue.type === 'conflict'
-                          ? 'error'
-                          : issue.type === 'document'
-                            ? 'info'
-                            : 'warning'
-                      }
-                      size="sm"
-                    >
-                      {issue.type.toUpperCase()}
-                    </Badge>
-                  </div>
-
-                  <div
-                    style={{
-                      fontSize: 12,
-                      color: 'var(--text-secondary)',
-                      marginTop: 4,
-                    }}
-                  >
-                    {issue.reason}
-                  </div>
-
-                  <div
-                    style={{
-                      fontSize: 11,
-                      color: 'var(--text-muted)',
-                      marginTop: 2,
-                    }}
-                  >
-                    Status: {issue.status}
-                  </div>
+                  <div style={{ fontSize: 13, fontWeight: 600 }}>{issue.title}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{issue.reason}</div>
                 </div>
+                <Badge variant={issue.type === 'field' ? 'error' : 'warning'} size="sm">
+                  {issue.type === 'field' ? 'Mandatory Statutory Field' : issue.type}
+                </Badge>
               </div>
             ))}
           </div>
         )}
       </Card>
 
-      {/* Request Information Drawer */}
       {drawerOpen && (
         <RequestInformationDrawer
-          customerName={customer.name}
-          customerPhone={customer.phone}
-          appRef={app.ref}
-          issues={issues.filter((issue) => issue.selected)}
+          appRef={app.application_number}
+          customerName={customerName}
+          customerPhone={customerPhone}
+          issues={issues.filter((i) => i.selected)}
           onClose={() => setDrawerOpen(false)}
           onSuccess={handleDispatched}
         />

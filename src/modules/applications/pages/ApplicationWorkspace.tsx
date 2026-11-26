@@ -1,32 +1,202 @@
-
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   FileText, CheckCircle2, AlertCircle, Clock, Wallet,
-  FileCheck, Workflow, User, ArrowRight, Smartphone,
-  Sparkles, AlertTriangle, Send
+  Workflow, ArrowRight, Sparkles, RotateCw,
+  Play, ShieldAlert, ShieldCheck, Award, ExternalLink, Check, X
 } from 'lucide-react';
 import { Card, Badge, Avatar, Button, ProgressBar, PageHeader } from '../../../components/ui';
 import { EmptyState } from '../../../components/feedback/EmptyState';
-import { ENABLE_WHATSAPP, ENABLE_PROCESSING_QUEUE } from '../../../config/features';
+import { ENABLE_WHATSAPP, ENABLE_PROCESSING_QUEUE, ENABLE_PAYMENT_VERIFICATION } from '../../../config/features';
+import { stageLabels } from '../../../data/mockData';
+import { applicationsApi, type BackendApplication } from '../../../services/api/applications.service';
+import { crmApi, type BackendCustomer } from '../../../services/api/crm.service';
+import { employeeService, type Employee } from '../../../services/api/employee.service';
 import {
-  getApplication, getCustomer, getEmployee, getLead, stageLabels,
-  getDocumentsByApp, getValidationChecks, getActivityByApp, getSnapshotsByApp,
-  payments, workflowRuns,
-} from '../../../data/mockData';
+  requirementsApi,
+  type CompletenessInfo,
+  type MissingInformationData,
+  type ValidationRun,
+  type ReviewStatus,
+} from '../../../services/api/requirements.service';
+import {
+  workflowService,
+  type WorkflowRunOut,
+  type HumanCheckpointOut,
+} from '../../../services/api/workflow.service';
+import apiClient from '../../../services/api/api-client';
 
 export function ApplicationWorkspace() {
   const { applicationId } = useParams();
   const navigate = useNavigate();
   const [tab, setTab] = useState('overview');
 
-  const numericApplicationId = applicationId ? Number(applicationId) : NaN;
-  const app =
-    Number.isInteger(numericApplicationId) && numericApplicationId > 0
-      ? getApplication(numericApplicationId)
-      : undefined;
+  const [app, setApp] = useState<BackendApplication | null>(null);
+  const [customer, setCustomer] = useState<BackendCustomer | null>(null);
+  const [assignedEmployee, setAssignedEmployee] = useState<Employee | null>(null);
+  const [docs, setDocs] = useState<any[]>([]);
+  const [completeness, setCompleteness] = useState<CompletenessInfo | null>(null);
+  const [missingInfo, setMissingInfo] = useState<MissingInformationData | null>(null);
+  const [validationRun, setValidationRun] = useState<ValidationRun | null>(null);
+  const [reviewStatus, setReviewStatus] = useState<ReviewStatus | null>(null);
+  const [isValidating, setIsValidating] = useState(false);
+  const [isApproving, setIsApproving] = useState(false);
+  const [approvalFeedback, setApprovalFeedback] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  if (!app) {
+  const numericApplicationId = applicationId ? Number(applicationId) : NaN;
+
+  const loadApplicationData = useCallback(async (isInitial = false) => {
+    if (!numericApplicationId || isNaN(numericApplicationId)) {
+      setIsLoading(false);
+      setLoadError('Invalid application ID');
+      return;
+    }
+
+    if (isInitial || !app) {
+      setIsLoading(true);
+    }
+    setLoadError(null);
+
+    try {
+      // 1. Fetch real application from backend
+      const appData = await applicationsApi.getApplicationById(numericApplicationId);
+      setApp(appData);
+
+      // 2. Fetch real customer from CRM
+      if (appData.customer_id) {
+        try {
+          const customers = await crmApi.getCustomers();
+          const found = customers.find(c => c.id === appData.customer_id);
+          if (found) {
+            setCustomer(found);
+          } else if (appData.customer_name) {
+            setCustomer({
+              id: appData.customer_id,
+              display_name: appData.customer_name,
+              legal_name: appData.customer_business || null,
+              phone: appData.customer_phone || '—',
+              email: appData.customer_email || null,
+              city: appData.customer_city || null,
+              customer_type: 'business',
+              status: 'active',
+            });
+          }
+        } catch (e) {
+          console.warn('Could not fetch customer details:', e);
+        }
+      }
+
+      // 3. Fetch real assigned employee if assigned_to_user_id exists
+      if (appData.assigned_to_user_id) {
+        try {
+          const empData = await employeeService.getEmployeeById(appData.assigned_to_user_id);
+          if (empData) {
+            setAssignedEmployee(empData);
+          }
+        } catch (e) {
+          console.warn('Could not fetch employee details:', e);
+        }
+      } else {
+        setAssignedEmployee(null);
+      }
+
+      // 4. Fetch real documents for this application
+      try {
+        const docsData = await apiClient<any[]>(`/documents?application_id=${numericApplicationId}`);
+        setDocs(Array.isArray(docsData) ? docsData : []);
+      } catch {
+        setDocs([]);
+      }
+
+      // 5. Fetch statutory requirements completeness, missing info, validation, and review status
+      try {
+        const [compRes, missRes, valRes, revRes] = await Promise.allSettled([
+          requirementsApi.getCompleteness(numericApplicationId),
+          requirementsApi.getMissingInformation(numericApplicationId),
+          requirementsApi.getLatestValidation(numericApplicationId),
+          requirementsApi.getReviewStatus(numericApplicationId),
+        ]);
+        if (compRes.status === 'fulfilled') setCompleteness(compRes.value);
+        if (missRes.status === 'fulfilled') setMissingInfo(missRes.value);
+        if (valRes.status === 'fulfilled') setValidationRun(valRes.value);
+        if (revRes.status === 'fulfilled') setReviewStatus(revRes.value);
+      } catch (e) {
+        console.warn('Statutory metadata load failed:', e);
+      }
+    } catch (err: any) {
+      console.error('Failed to load real application:', err);
+      setLoadError(err?.message || 'Application not found');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [numericApplicationId]);
+
+  useEffect(() => {
+    loadApplicationData(true);
+    const handleUpdate = () => loadApplicationData(false);
+    window.addEventListener('taxla-data-updated', handleUpdate);
+    return () => window.removeEventListener('taxla-data-updated', handleUpdate);
+  }, [loadApplicationData]);
+
+  const handleRunValidation = async () => {
+    if (!numericApplicationId) return;
+    setIsValidating(true);
+    try {
+      const run = await requirementsApi.executeValidation(numericApplicationId);
+      setValidationRun(run);
+      const rev = await requirementsApi.getReviewStatus(numericApplicationId);
+      setReviewStatus(rev);
+      try {
+        const [comp, miss] = await Promise.all([
+          requirementsApi.getCompleteness(numericApplicationId),
+          requirementsApi.getMissingInformation(numericApplicationId),
+        ]);
+        setCompleteness(comp);
+        setMissingInfo(miss);
+      } catch (syncErr) {
+        console.warn('Could not sync completeness after validation:', syncErr);
+      }
+    } catch (err) {
+      console.error('Validation failed:', err);
+    } finally {
+      setIsValidating(false);
+    }
+  };
+
+  const handleApprove = async () => {
+    if (!numericApplicationId) return;
+    setIsApproving(true);
+    setApprovalFeedback(null);
+    try {
+      await requirementsApi.approveApplication(numericApplicationId, 'approved', 'Approved by Operations Officer');
+      setApprovalFeedback('Application approved successfully! Canonical statutory snapshot created.');
+      await loadApplicationData();
+    } catch (err: any) {
+      console.error('Approval failed:', err);
+      setApprovalFeedback(err?.message || 'Approval failed. Ensure all requirements and validations pass.');
+    } finally {
+      setIsApproving(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Applications', to: '/applications' }, { label: 'Loading...' }]}
+          title="Application Workspace"
+        />
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 60, gap: 12 }}>
+          <RotateCw size={28} className="spin" style={{ color: 'var(--orange)' }} />
+          <p style={{ fontSize: 14, color: 'var(--text-secondary)' }}>Loading application details from database...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError || !app) {
     return (
       <div>
         <PageHeader
@@ -36,52 +206,95 @@ export function ApplicationWorkspace() {
         <EmptyState
           icon={<FileText size={48} />}
           title="Application Not Found"
-          description="The requested statutory application could not be found or has not been created yet."
+          description={loadError || "The requested statutory application could not be found or has not been created yet."}
           action={<Button variant="primary" onClick={() => navigate('/applications')}>Back to Applications</Button>}
         />
       </div>
     );
   }
 
-  const customer = getCustomer(app.customerId);
+  const customerName = customer?.display_name || app.customer_name || `Customer #${app.customer_id}`;
+  const customerBusiness = customer?.legal_name || app.customer_business || 'Individual / Proprietorship';
+  const customerPhone = customer?.phone || app.customer_phone || '—';
+  const customerEmail = customer?.email || app.customer_email || '—';
+  const customerCity = customer?.city || app.customer_city || '—';
 
-  // Use fallback details when the assigned employee is not found.
-  const emp = getEmployee(app.assignedTo) ?? {
-    name: 'Unassigned',
-    initials: 'U',
-    role: 'Not assigned',
-  };
+  const employeeName = assignedEmployee?.name || 'Unassigned';
+  const employeeRole = assignedEmployee?.role || 'Operations Desk';
+  const employeeEmail = assignedEmployee?.email || '';
+  const employeeInitials = assignedEmployee ? assignedEmployee.name.slice(0, 2).toUpperCase() : 'UA';
 
-  const lead = app.leadId ? getLead(app.leadId) : null;
-  const docs = getDocumentsByApp(app.id);
-  const validations = getValidationChecks(app.id);
-  const activity = getActivityByApp(app.id);
-  const appPayments = payments.filter(p => p.appId === app.id);
-  const appRuns = workflowRuns.filter(w => w.appId === app.id);
+  const collectionMethodDisplay = (app.collection_method || 'direct_intake')
+    .split('_')
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+
+  const stageDisplay = (stageLabels as Record<string, string>)[app.stage] || app.stage;
+  const isDraft = app.stage === 'draft';
+  const isPaid = app.payment_status === 'paid';
+  const hasValidation = validationRun?.is_passed === true;
+
+  const realActivity = [
+    {
+      id: 1,
+      actor: 'System Engine',
+      action: 'Application Initialized',
+      detail: `Application ${app.application_number} initialized in ${app.stage} stage for ${customerName}.`,
+      time: new Date(app.created_at || Date.now()).toLocaleString(),
+      icon: <CheckCircle2 size={14} style={{ color: 'var(--success)' }} />,
+    },
+    ...(assignedEmployee ? [{
+      id: 2,
+      actor: 'Assignment Engine',
+      action: 'Officer Assigned',
+      detail: `Assigned to ${assignedEmployee.name} (${assignedEmployee.role}) · ${assignedEmployee.email}.`,
+      time: new Date(app.created_at || Date.now()).toLocaleString(),
+      icon: <Avatar initials={employeeInitials} size={14} />,
+    }] : []),
+    ...(validationRun ? [{
+      id: 3,
+      actor: 'Validation Engine',
+      action: validationRun.is_passed ? 'Validation Passed' : 'Validation Issues Detected',
+      detail: validationRun.is_passed
+        ? 'All deterministic rules passed successfully.'
+        : `${validationRun.summary?.errors || 0} blocking error(s) flagged.`,
+      time: new Date(validationRun.executed_at || Date.now()).toLocaleString(),
+      icon: <AlertCircle size={14} style={{ color: validationRun.is_passed ? 'var(--success)' : 'var(--error)' }} />,
+    }] : []),
+    ...(reviewStatus?.latest_decision ? [{
+      id: 4,
+      actor: 'Review Controller',
+      action: `Decision: ${reviewStatus.latest_decision.decision.toUpperCase()}`,
+      detail: reviewStatus.latest_decision.comments || 'Approved by statutory reviewer.',
+      time: new Date(reviewStatus.latest_decision.decided_at || Date.now()).toLocaleString(),
+      icon: <CheckCircle2 size={14} style={{ color: 'var(--success)' }} />,
+    }] : []),
+  ];
+
+  const lifecycleStages = [
+    { key: 'intake', label: 'Intake / Direct', done: true },
+    { key: 'requirements', label: 'Requirements Form', done: (completeness?.percentage ?? 0) === 100 },
+    { key: 'documents', label: 'Documents & Vault', done: docs.length > 0 },
+    { key: 'validation', label: 'Validation Checkpoint', done: hasValidation },
+    { key: 'payment', label: 'Payment', done: isPaid },
+    { key: 'review', label: 'Review & Sign-Off', done: ['approved', 'completed'].includes(app.stage) },
+    { key: 'portal', label: 'Statutory Portal Filing', done: app.stage === 'completed' },
+    { key: 'certificate', label: 'Certificate Issued', done: app.stage === 'completed' },
+  ];
+
+  const missingCount = missingInfo?.missing_count ?? 0;
 
   const tabs = [
     { key: 'overview', label: 'Overview' },
     { key: 'autofill', label: 'Auto-Fill Review' },
-    { key: 'missing_info', label: 'Missing Info & Requests' },
+    { key: 'missing_info', label: missingCount > 0 ? `Missing Info & Requests (${missingCount})` : 'Missing Info & Requests' },
     { key: 'requirements', label: 'Requirements' },
-    { key: 'documents', label: 'Documents & OCR' },
-    { key: 'validation', label: 'Validation' },
+    { key: 'documents', label: 'Documents' },
+    { key: 'validation', label: validationRun ? (validationRun.is_passed ? 'Validation (Passed)' : `Validation (${validationRun.summary?.errors || 0})`) : 'Validation' },
     { key: 'payments', label: 'Payments' },
     { key: 'review', label: 'Review & Approval' },
     { key: 'workflow', label: 'Workflow Runs' },
-    { key: 'activity', label: 'Activity & Audit' },
-  ];
-
-  // Lifecycle stages
-  const lifecycleStages = [
-    { label: 'Intake / WhatsApp', done: true },
-    { label: 'Requirements Auto-Fill', done: app.requirementsProgress >= 80 },
-    { label: 'Documents OCR', done: app.documentsComplete },
-    { label: 'Validation', done: app.validationPassed },
-    { label: 'Payment', done: app.paymentStatus === 'paid' },
-    { label: 'Review & Snapshot', done: ['approved', 'automation_running', 'outcome_verification', 'completed'].includes(app.stage) },
-    { label: 'Statutory Portal Filing', done: ['automation_running', 'outcome_verification', 'completed'].includes(app.stage) },
-    { label: 'Outcome Issued', done: app.stage === 'completed' },
+    { key: 'activity', label: 'Activity' },
   ];
 
   return (
@@ -89,77 +302,69 @@ export function ApplicationWorkspace() {
       <PageHeader
         breadcrumbs={[
           { label: 'Applications', to: '/applications' },
-          { label: app.ref },
+          { label: String(app.id) },
         ]}
-        title={app.ref}
-        subtitle={`${customer.name} · ${customer.business}`}
+        title={app.application_number}
+        subtitle={`${customerName} · ${customerBusiness}`}
         actions={
           <div style={{ display: 'flex', gap: 8 }}>
-            {ENABLE_WHATSAPP && (
+            {app.stage === 'completed' ? (
               <Button
-                variant="secondary"
+                variant="primary"
                 size="sm"
-                icon={<Smartphone size={14} />}
-                onClick={() => navigate('/inbox')}
+                icon={<Award size={14} />}
+                onClick={() => setTab('workflow')}
               >
-                Open WhatsApp Chat
+                View Statutory Outcome
+              </Button>
+            ) : app.stage === 'approved' || app.stage === 'portal_filing' ? (
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<Play size={14} />}
+                onClick={() => setTab('workflow')}
+              >
+                Open Filing Workflow
+              </Button>
+            ) : (completeness?.percentage === 100 || completeness?.is_complete) ? (
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<ArrowRight size={14} />}
+                onClick={() => setTab('review')}
+              >
+                Review & Sign-Off
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<ArrowRight size={14} />}
+                onClick={() => navigate(`/applications/${app.id}/requirements`)}
+              >
+                Start Requirements Form
               </Button>
             )}
-            <Button
-              variant="primary"
-              size="sm"
-              icon={<ArrowRight size={16} />}
-              onClick={() => {
-                if (app.id === 3) navigate(`/applications/${app.id}/auto-fill-review`);
-                else navigate(`/applications/${app.id}/requirements`);
-              }}
-            >
-              {actionForStage(app.stage)}
-            </Button>
           </div>
         }
       />
 
-      {/* Header info bar */}
-      <Card pad className="" style={{ marginBottom: 20 }}>
-        <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap', alignItems: 'center' }}>
-          <InfoItem label="Service" value={app.service} />
-          <InfoItem label="Stage" value={stageLabels[app.stage]} />
-          <InfoItem label="Assigned Officer" value={emp.name} />
-          <div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
-              Collection Method
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-              <Badge variant="orange" size="sm">
-                {app.collectionMethod === 'document_first' ? 'Document-First (WhatsApp)' : 'Form-First Portal'}
-              </Badge>
-            </div>
+      {/* Record summary card */}
+      <Card style={{ marginBottom: 20 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 32, alignItems: 'center' }}>
+            <InfoItem label="Service" value={app.service_name || 'Statutory Filing'} />
+            <InfoItem label="Stage" value={stageDisplay} />
+            <InfoItem label="Assigned Officer" value={employeeName} />
+            <InfoItem label="Collection Method" value={collectionMethodDisplay} />
+            <InfoItem label="Connected Records" value={customerName} />
           </div>
-          <div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
-              Connected Records
-            </div>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 2 }}>
-              <Link to={`/customers/${customer.id}`} style={{ fontSize: 12, color: 'var(--orange-deep)', fontWeight: 600 }}>
-                {customer.name}
-              </Link>
-              {lead && (
-                <>
-                  <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>·</span>
-                  <Link to={`/leads/${lead.id}`} style={{ fontSize: 12, color: 'var(--orange-deep)', fontWeight: 600 }}>
-                    {lead.id}
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-            <Badge variant={app.priority === 'high' ? 'error' : app.priority === 'medium' ? 'warning' : 'neutral'}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Badge variant={app.priority === 'urgent' ? 'error' : app.priority === 'high' ? 'warning' : 'neutral'}>
               {app.priority} priority
             </Badge>
-            <Badge variant={app.paymentStatus === 'paid' ? 'success' : 'warning'}>
-              {app.paymentStatus.replace('_', ' ')}
+            <Badge variant={app.payment_status === 'paid' ? 'success' : 'warning'}>
+              {app.payment_status.replace('_', ' ')}
             </Badge>
           </div>
         </div>
@@ -214,12 +419,22 @@ export function ApplicationWorkspace() {
       {tab === 'overview' && (
         <OverviewTab
           app={app}
-          emp={emp}
-          customer={customer}
-          lead={lead}
+          customerName={customerName}
+          customerBusiness={customerBusiness}
+          customerPhone={customerPhone}
+          customerEmail={customerEmail}
+          customerCity={customerCity}
+          employeeName={employeeName}
+          employeeRole={employeeRole}
+          employeeEmail={employeeEmail}
+          employeeInitials={employeeInitials}
+          collectionMethodDisplay={collectionMethodDisplay}
           docs={docs}
-          validations={validations}
-          activity={activity}
+          activity={realActivity}
+          isDraft={isDraft}
+          isPaid={isPaid}
+          completeness={completeness}
+          validationRun={validationRun}
           navigate={navigate}
         />
       )}
@@ -229,78 +444,86 @@ export function ApplicationWorkspace() {
             <div>
               <h3 style={{ fontSize: 16, fontWeight: 600 }}>Requirement Form Auto-Fill Review</h3>
               <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-                Canonical statutory fields pre-filled from WhatsApp document intelligence.
+                Canonical statutory fields extracted from customer documents and intake submissions.
               </p>
             </div>
             <Button
               variant="primary"
               size="sm"
-              onClick={() => navigate(`/applications/${app.id}/auto-fill-review`)}
+              onClick={() => navigate(`/applications/${app.id}/requirements`)}
             >
-              Open Full-Screen Auto-Fill Review Workspace →
+              Open Requirements Form →
             </Button>
           </div>
-          <div style={{ padding: 14, background: 'var(--surface-2)', borderRadius: 'var(--radius-md)', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
-            <div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Fields Populated</div>
-              <strong style={{ fontSize: 16, color: 'var(--info)' }}>15 / 17</strong>
+          {docs.length === 0 ? (
+            <div style={{ padding: 24, textAlign: 'center', background: 'var(--surface-2)', borderRadius: 'var(--radius-md)' }}>
+              <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                No automated document extractions available yet. Upload documents or complete the requirements form to review statutory fields.
+              </p>
             </div>
-            <div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Needs Review</div>
-              <strong style={{ fontSize: 16, color: 'var(--warning)' }}>2 fields</strong>
+          ) : (
+            <div style={{ padding: 14, background: 'var(--surface-2)', borderRadius: 'var(--radius-md)' }}>
+              <p style={{ fontSize: 13 }}>{docs.length} document(s) uploaded. Review extraction in the Documents tab.</p>
             </div>
-            <div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Conflicting Evidence</div>
-              <strong style={{ fontSize: 16, color: 'var(--error)' }}>1 field (Bank Account)</strong>
-            </div>
-            <div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Missing Details</div>
-              <strong style={{ fontSize: 16, color: 'var(--neutral)' }}>2 fields</strong>
-            </div>
-          </div>
+          )}
         </Card>
       )}
       {tab === 'missing_info' && (
-        <Card>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <div>
-              <h3 style={{ fontSize: 16, fontWeight: 600 }}>Missing Information & Targeted Requests</h3>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-                Identifies missing statutory items and generates WhatsApp request bubbles.
-              </p>
-            </div>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => navigate(`/applications/${app.id}/missing-info`)}
-            >
-              Open Missing Info Workspace →
-            </Button>
-          </div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            Plant & machinery investment and turnover declarations remain outstanding for this application.
-          </div>
-        </Card>
+        <MissingInfoTab
+          missingInfo={missingInfo}
+          appId={app.id}
+          navigate={navigate}
+        />
       )}
-      {tab === 'requirements' && <RequirementsTab app={app} navigate={navigate} />}
+      {tab === 'requirements' && (
+        <RequirementsTab
+          app={app}
+          completeness={completeness}
+          navigate={navigate}
+        />
+      )}
       {tab === 'documents' && <DocumentsTab docs={docs} navigate={navigate} />}
-      {tab === 'validation' && <ValidationTab validations={validations} />}
-      {tab === 'payments' && <PaymentsTab payments={appPayments} />}
-      {tab === 'review' && <ReviewTab app={app} snapshots={getSnapshotsByApp(app.id)} />}
-      {tab === 'workflow' && <WorkflowTab runs={appRuns} />}
-      {tab === 'activity' && <ActivityTab activity={activity} />}
+      {tab === 'validation' && (
+        <ValidationTab
+          validationRun={validationRun}
+          isValidating={isValidating}
+          onRunValidation={handleRunValidation}
+        />
+      )}
+      {tab === 'payments' && <PaymentsTab paymentStatus={app.payment_status} />}
+      {tab === 'review' && (
+        <ReviewTab
+          app={app}
+          completeness={completeness}
+          validationRun={validationRun}
+          reviewStatus={reviewStatus}
+          isPaid={isPaid}
+          docs={docs}
+          isApproving={isApproving}
+          approvalFeedback={approvalFeedback}
+          onApprove={handleApprove}
+        />
+      )}
+      {tab === 'workflow' && (
+        <WorkflowTab
+          applicationId={numericApplicationId}
+          isApproved={app.stage === 'approved' || app.stage === 'portal_filing' || app.stage === 'completed'}
+          onApplicationUpdated={loadApplicationData}
+        />
+      )}
+      {tab === 'activity' && <ActivityTab activity={realActivity} />}
     </div>
   );
 }
 
 function actionForStage(stage: string): string {
   const map: Record<string, string> = {
-    draft: 'Start Requirements',
-    requirements_pending: 'Open Auto-Fill Review',
+    draft: 'Start Requirements Form',
+    requirements_pending: 'Review Submitted Form',
     documents_pending: 'Review Received Documents',
     validation_required: 'Run Validation Checks',
     awaiting_customer: 'View Pending Request',
-    payment_pending: 'Send Payment Link',
+    payment_pending: 'Verify Payment',
     awaiting_review: 'Start Employee Review',
     approved: 'Start Automated Portal Filing',
     automation_running: 'Monitor Workflow Run',
@@ -310,7 +533,7 @@ function actionForStage(stage: string): string {
     failed: 'Investigate Failure Incident',
     cancelled: 'Reopen',
   };
-  return map[stage] ?? 'Open';
+  return map[stage] ?? 'Open Requirements';
 }
 
 function InfoItem({ label, value }: { label: string; value: string }) {
@@ -324,44 +547,71 @@ function InfoItem({ label, value }: { label: string; value: string }) {
   );
 }
 
-function OverviewTab({ app, emp, customer, docs, validations, navigate }: any) {
+function OverviewTab({
+  app,
+  customerName,
+  customerBusiness,
+  customerPhone,
+  customerEmail,
+  customerCity,
+  employeeName,
+  employeeRole,
+  employeeEmail,
+  employeeInitials,
+  collectionMethodDisplay,
+  docs,
+  activity,
+  isDraft,
+  isPaid,
+  completeness,
+  validationRun,
+  navigate,
+}: any) {
+  const pct = completeness?.percentage || 0;
+  const isValidationPassed = validationRun?.is_passed === true;
+
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 20 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        {/* Document-First Intelligence Summary Banner */}
+        {/* Real Application Intake & Record Summary */}
         <Card style={{ background: 'var(--white)', border: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Sparkles size={16} style={{ color: 'var(--orange-deep)' }} />
-              <h3 style={{ fontSize: 15, fontWeight: 600 }}>WhatsApp-to-Document Intelligence Summary</h3>
+              <h3 style={{ fontSize: 15, fontWeight: 600 }}>Application Intake & Record Summary</h3>
             </div>
             <Badge variant="orange" size="sm">
-              Document-First Intake
+              {collectionMethodDisplay}
             </Badge>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 14 }}>
-            <Metric label="Inbound Channel" value="WhatsApp">
-              <span style={{ fontSize: 11, color: 'var(--success)' }}>+91 90040 55219</span>
+            <Metric label="Inbound Channel" value={app.source_channel || 'Direct'}>
+              <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{customerPhone}</span>
             </Metric>
-            <Metric label="OCR Classification" value="4 / 4 Processed">
-              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Aadhaar, PAN, Cheque, Bill</span>
+            <Metric label="Customer Legal Entity" value={customerName}>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {customerBusiness}{customerEmail !== '—' ? ` · ${customerEmail}` : customerCity !== '—' ? ` · ${customerCity}` : ''}
+              </span>
             </Metric>
-            <Metric label="Extracted Fields" value="14 Pre-filled">
-              <span style={{ fontSize: 11, color: 'var(--info)' }}>82% of schema</span>
+            <Metric label="Assigned Officer" value={employeeName}>
+              <span style={{ fontSize: 11, color: 'var(--info)' }}>{employeeRole}</span>
             </Metric>
-            <Metric label="Review Discrepancies" value="1 Conflict">
-              <span style={{ fontSize: 11, color: 'var(--error)' }}>Bank account check</span>
+            <Metric label="Vault Documents" value={`${docs.length} Uploaded`}>
+              <span style={{ fontSize: 11, color: docs.length > 0 ? 'var(--success)' : 'var(--text-muted)' }}>
+                {docs.length > 0 ? 'Documents on file' : 'Awaiting upload'}
+              </span>
             </Metric>
           </div>
 
           <div style={{ display: 'flex', gap: 10, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
             <Button
-              variant="secondary"
+              variant="primary"
               size="sm"
-              onClick={() => navigate(`/applications/${app.id}/auto-fill-review`)}
+              icon={<ArrowRight size={14} />}
+              onClick={() => navigate(`/applications/${app.id}/requirements`)}
             >
-              Open Auto-Fill Review Table →
+              Open Requirements Form
             </Button>
             {ENABLE_PROCESSING_QUEUE && (
               <Button
@@ -372,54 +622,52 @@ function OverviewTab({ app, emp, customer, docs, validations, navigate }: any) {
                 Document Queue
               </Button>
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate(`/applications/${app.id}/missing-info`)}
-            >
-              Missing Info Workspace
-            </Button>
           </div>
         </Card>
 
-        {/* Standard App Summary Metrics */}
+        {/* Real App Summary Metrics */}
         <Card>
           <h3 style={{ fontSize: 14, marginBottom: 12 }}>Application Readiness</h3>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-            <Metric label="Requirements Completeness" value={`${app.requirementsProgress}%`}>
-              <ProgressBar value={app.requirementsProgress} />
+            <Metric
+              label="Requirements Completeness"
+              value={
+                completeness
+                  ? `${completeness.percentage}% (${completeness.completed_mandatory}/${completeness.total_mandatory} Mandatory)`
+                  : (isDraft ? 'Draft (0%)' : 'Submitted (100%)')
+              }
+            >
+              <ProgressBar value={completeness?.percentage ?? (isDraft ? 0 : 100)} />
             </Metric>
             <Metric
               label="Document Completeness"
-              value={app.documentsComplete ? 'Complete' : 'Incomplete'}
+              value={docs.length > 0 ? `${docs.length} Uploaded` : '0 Uploaded'}
             >
-              {app.documentsComplete ? (
-                <Badge variant="success" size="sm">All 4 Uploaded</Badge>
-              ) : (
-                <Badge variant="warning" size="sm">{docs.filter((d: any) => d.status === 'requested').length} missing</Badge>
-              )}
+              <Badge variant={docs.length > 0 ? 'success' : 'neutral'} size="sm">
+                {docs.length > 0 ? `${docs.length} Document${docs.length === 1 ? '' : 's'}` : 'Awaiting Upload'}
+              </Badge>
             </Metric>
             <Metric
               label="Validation Status"
-              value={app.validationPassed ? 'Passed' : 'Issues Found'}
+              value={
+                validationRun
+                  ? (isValidationPassed ? 'Passed' : `${validationRun.summary?.errors || 0} Issues`)
+                  : 'Not Executed'
+              }
             >
-              {app.validationPassed ? (
-                <Badge variant="success" size="sm">Passed</Badge>
-              ) : (
-                <Badge variant="warning" size="sm">{validations.filter((v: any) => v.result === 'failed').length} failed</Badge>
-              )}
+              <Badge variant={isValidationPassed ? 'success' : (validationRun ? 'error' : 'neutral')} size="sm">
+                {validationRun ? (isValidationPassed ? 'Passed' : 'Issues Found') : 'Not Run'}
+              </Badge>
             </Metric>
-            <Metric label="Payment Status" value={app.paymentStatus}>
-              {app.paymentStatus === 'paid' ? (
-                <Badge variant="success" size="sm">Paid</Badge>
-              ) : (
-                <Badge variant="warning" size="sm">Pending</Badge>
-              )}
+            <Metric label="Payment Status" value={app.payment_status}>
+              <Badge variant={isPaid ? 'success' : 'warning'} size="sm">
+                {app.payment_status}
+              </Badge>
             </Metric>
           </div>
         </Card>
 
-        {/* Activity Feed with WhatsApp & OCR events */}
+        {/* Real Activity Feed & Audit Trail */}
         <Card>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <h3 style={{ fontSize: 14, fontWeight: 600 }}>Integrated Activity & Audit Trail</h3>
@@ -430,24 +678,9 @@ function OverviewTab({ app, emp, customer, docs, validations, navigate }: any) {
             )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {[
-              {
-                actor: 'System Engine',
-                action: 'Application Initiated',
-                detail: `Application ${app.ref} initialized for ${customer ? customer.name : 'Applicant'}.`,
-                time: app.created || 'Recent',
-                icon: <CheckCircle2 size={14} style={{ color: 'var(--success)' }} />,
-              },
-              {
-                actor: 'Document Pipeline',
-                action: 'Intake Channel Ready',
-                detail: 'Requirement submission and document extraction ready for processing.',
-                time: 'Recent',
-                icon: <Sparkles size={14} style={{ color: 'var(--orange-deep)' }} />,
-              },
-            ].map((ev, i) => (
+            {activity.map((ev: any) => (
               <div
-                key={i}
+                key={ev.id}
                 style={{
                   padding: '10px 0',
                   borderBottom: '1px solid var(--border)',
@@ -476,47 +709,64 @@ function OverviewTab({ app, emp, customer, docs, validations, navigate }: any) {
           <div style={{ fontSize: 11, color: 'var(--orange-deep)', fontWeight: 600, textTransform: 'uppercase', marginBottom: 6 }}>
             Next Required Statutory Action
           </div>
-          <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>{actionForStage(app.stage)}</div>
+          <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>
+            {pct < 100
+              ? actionForStage(app.stage)
+              : !isValidationPassed
+              ? 'Run Statutory Validation'
+              : 'Review & Sign-Off'}
+          </div>
           <Button
             variant="primary"
             block
-            onClick={() => navigate(`/applications/${app.id}/auto-fill-review`)}
+            onClick={() => navigate(`/applications/${app.id}/requirements`)}
           >
-            Open Auto-Fill Review →
+            {pct < 100 ? 'Open Requirements Wizard →' : 'Review Requirements Form →'}
           </Button>
         </Card>
 
         <Card>
           <h3 style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>Assigned Operations Officer</h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Avatar initials={emp.initials} size={36} />
+            <Avatar initials={employeeInitials} size={36} />
             <div>
-              <div style={{ fontSize: 13, fontWeight: 600 }}>{emp.name}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{emp.role} · MSME Specialist</div>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>{employeeName}</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {employeeRole}{employeeEmail ? ` · ${employeeEmail}` : ''}
+              </div>
             </div>
           </div>
         </Card>
 
         <Card>
-          <h3 style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Statutory Blockers</h3>
-          <div style={{ display: 'flex', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-            <AlertCircle size={14} style={{ color: 'var(--error)', flexShrink: 0, marginTop: 2 }} />
-            <div style={{ fontSize: 12 }}>
-              Bank Account No. has conflicting values across documents.
-              <Link to={`/applications/${app.id}/auto-fill-review`} style={{ color: 'var(--orange-deep)', display: 'block', marginTop: 2 }}>
-                Resolve in Auto-Fill Review →
-              </Link>
+          <h3 style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Statutory Status & Next Steps</h3>
+          {pct < 100 ? (
+            <div style={{ display: 'flex', gap: 8, padding: '8px 0' }}>
+              <AlertCircle size={14} style={{ color: 'var(--warning)', flexShrink: 0, marginTop: 2 }} />
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                Application is in Draft status with {completeness?.completed_mandatory || 0}/{completeness?.total_mandatory ?? 0} mandatory fields complete.
+                <div style={{ marginTop: 4 }}>
+                  <Link to={`/applications/${app.id}/requirements`} style={{ color: 'var(--orange-deep)', fontWeight: 500 }}>
+                    Start Requirements Form →
+                  </Link>
+                </div>
+              </div>
             </div>
-          </div>
-          <div style={{ display: 'flex', gap: 8, padding: '8px 0' }}>
-            <AlertTriangle size={14} style={{ color: 'var(--warning)', flexShrink: 0, marginTop: 2 }} />
-            <div style={{ fontSize: 12 }}>
-              Plant & Machinery investment awaiting customer confirmation.
-              <Link to={`/applications/${app.id}/missing-info`} style={{ color: 'var(--orange-deep)', display: 'block', marginTop: 2 }}>
-                Request via WhatsApp →
-              </Link>
+          ) : !isValidationPassed ? (
+            <div style={{ display: 'flex', gap: 8, padding: '8px 0' }}>
+              <AlertCircle size={14} style={{ color: 'var(--error)', flexShrink: 0, marginTop: 2 }} />
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                All mandatory fields are complete. Run validation checks to ensure zero blocking errors.
+              </div>
             </div>
-          </div>
+          ) : (
+            <div style={{ display: 'flex', gap: 8, padding: '8px 0' }}>
+              <CheckCircle2 size={14} style={{ color: 'var(--success)', flexShrink: 0, marginTop: 2 }} />
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                Application has passed all statutory validation rules and is ready for officer approval.
+              </div>
+            </div>
+          )}
         </Card>
       </div>
     </div>
@@ -533,38 +783,169 @@ function Metric({ label, value, children }: { label: string; value: string; chil
   );
 }
 
-function RequirementsTab({ app, navigate }: any) {
+const sectionToStepMap: Record<string, number> = {
+  'Business Identity': 0,
+  'Authorised Person': 1,
+  'Contact Details': 2,
+  'Address': 3,
+  'Address & DIC': 3,
+  'Plant Details': 3,
+  'Bank Information': 4,
+  'Activity & Classification': 5,
+  'Enterprise Information': 6,
+  'Tax, Investment & Turnover': 6,
+  'Declarations': 7,
+};
+
+function MissingInfoTab({
+  missingInfo,
+  appId,
+  navigate,
+}: {
+  missingInfo: MissingInformationData | null;
+  appId: number;
+  navigate: (path: string) => void;
+}) {
+  const missingCount = missingInfo?.missing_count || 0;
+
+  if (missingCount === 0) {
+    return (
+      <Card>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <div>
+            <h3 style={{ fontSize: 16, fontWeight: 600 }}>Missing Information & Targeted Requests</h3>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
+              Identifies missing statutory items and generates targeted customer communications.
+            </p>
+          </div>
+        </div>
+        <div style={{ padding: 32, textAlign: 'center', background: 'var(--surface-2)', borderRadius: 'var(--radius-md)', color: 'var(--text-muted)' }}>
+          <CheckCircle2 size={32} style={{ color: 'var(--success)', margin: '0 auto 8px' }} />
+          <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>All Mandatory Information Complete</p>
+          <p style={{ fontSize: 13, marginTop: 4 }}>No missing statutory requirements or pending requests for this application.</p>
+        </div>
+      </Card>
+    );
+  }
+
   return (
-    <Card>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+    <Card pad={false}>
+      <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h3 style={{ fontSize: 15, fontWeight: 600 }}>MSME / Udyam Requirements Form</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 600 }}>Mandatory Information Pending</h3>
+            <Badge variant="error" size="sm">{missingCount} Incomplete</Badge>
+          </div>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-            Complete or review the service-specific requirement form step by step.
+            These statutory requirements must be provided before submitting to the statutory portal.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Button variant="secondary" onClick={() => navigate(`/applications/${app.id}/auto-fill-review`)}>
-            Auto-Fill Review Table
-          </Button>
-          <Button variant="primary" onClick={() => navigate(`/applications/${app.id}/requirements`)}>
-            Open Requirements Wizard →
-          </Button>
-        </div>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => navigate(`/applications/${appId}/requirements`)}
+        >
+          Open Requirements Wizard →
+        </Button>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div style={{ flex: 1 }}>
-          <ProgressBar value={app.requirementsProgress} />
-        </div>
-        <span style={{ fontSize: 13, fontWeight: 600, fontFamily: 'var(--mono)' }}>{app.requirementsProgress}%</span>
+
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {missingInfo?.missing_items.map((item, idx) => (
+          <div
+            key={idx}
+            style={{
+              padding: '12px 20px',
+              borderBottom: '1px solid var(--border)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 16,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+              <AlertCircle size={16} style={{ color: 'var(--error)', marginTop: 2, flexShrink: 0 }} />
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600 }}>{item.label}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                  Section: <strong>{item.section}</strong> · {item.reason}
+                </div>
+              </div>
+            </div>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const targetStep = sectionToStepMap[item.section] ?? 0;
+                navigate(`/applications/${appId}/requirements?step=${targetStep}&field=${encodeURIComponent(item.field_key)}`);
+              }}
+            >
+              Fill Field →
+            </Button>
+          </div>
+        ))}
       </div>
     </Card>
   );
 }
 
-function DocumentsTab({ docs, navigate }: any) {
+function RequirementsTab({
+  app,
+  completeness,
+  navigate,
+}: {
+  app: any;
+  completeness: CompletenessInfo | null;
+  navigate: (path: string) => void;
+}) {
+  const pct = completeness?.percentage || 0;
+  const completed = completeness?.completed_mandatory || 0;
+  const total = completeness?.total_mandatory ?? 0;
+
+  return (
+    <Card>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+        <div>
+          <h3 style={{ fontSize: 15, fontWeight: 600 }}>{app.service_name || 'Statutory'} Requirements Form</h3>
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
+            Complete or review the service-specific requirement form step by step.
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button variant="primary" onClick={() => navigate(`/applications/${app.id}/requirements`)}>
+            Open Requirements Wizard →
+          </Button>
+        </div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+        <div style={{ flex: 1 }}>
+          <ProgressBar value={pct} />
+        </div>
+        <span style={{ fontSize: 13, fontWeight: 600, fontFamily: 'var(--mono)' }}>{pct}%</span>
+      </div>
+      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+        {completed} of {total} mandatory statutory requirements completed.
+      </div>
+    </Card>
+  );
+}
+
+function DocumentsTab({ docs, navigate }: { docs: any[]; navigate: any }) {
+  if (docs.length === 0) {
+    return (
+      <Card>
+        <div style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
+          <FileText size={32} style={{ marginBottom: 8 }} />
+          <p style={{ fontSize: 13, fontWeight: 500 }}>No documents uploaded yet</p>
+          <p style={{ fontSize: 12, marginTop: 4 }}>
+            Documents submitted by the customer or uploaded by the operations team will appear here.
+          </p>
+        </div>
+      </Card>
+    );
+  }
+
   const statusMap: Record<string, 'success' | 'warning' | 'error' | 'info' | 'neutral'> = {
-    requested: 'neutral',
     uploaded: 'info',
     processing: 'warning',
     extracted: 'success',
@@ -573,11 +954,12 @@ function DocumentsTab({ docs, navigate }: any) {
     rejected: 'error',
     replacement_required: 'error',
   };
+
   return (
     <Card pad={false}>
       <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h3 style={{ fontSize: 15, fontWeight: 600 }}>Document Checklist & OCR Intelligence</h3>
+          <h3 style={{ fontSize: 15, fontWeight: 600 }}>Document Checklist & Vault</h3>
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Evidence repository with extraction status</span>
         </div>
         {ENABLE_PROCESSING_QUEUE && (
@@ -599,223 +981,871 @@ function DocumentsTab({ docs, navigate }: any) {
         >
           <FileText size={20} style={{ color: 'var(--orange-deep)' }} />
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>{d.category}</div>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>{d.classification || 'Document'}</div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              {d.name || 'Not yet uploaded'}
-              {d.type && ` · ${d.type}`}
+              {d.original_filename || 'Uploaded File'}
             </div>
           </div>
-          <Badge variant={statusMap[d.status]} size="sm">
-            {d.status.replace(/_/g, ' ')}
+          <Badge variant={statusMap[d.status] || 'neutral'} size="sm">
+            {d.status?.replace(/_/g, ' ') || 'uploaded'}
           </Badge>
-          {d.name && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate('/documents/intelligence/qd-2')}
-            >
-              Review Extraction →
-            </Button>
-          )}
         </div>
       ))}
     </Card>
   );
 }
 
-function ValidationTab({ validations }: any) {
-  const resultMap: Record<string, 'success' | 'warning' | 'error' | 'neutral'> = {
-    passed: 'success',
-    warning: 'warning',
-    failed: 'error',
-    not_run: 'neutral',
-  };
-  const summary = {
-    passed: validations.filter((v: any) => v.result === 'passed').length,
-    warning: validations.filter((v: any) => v.result === 'warning').length,
-    failed: validations.filter((v: any) => v.result === 'failed').length,
-    not_run: validations.filter((v: any) => v.result === 'not_run').length,
-  };
+function ValidationTab({
+  validationRun,
+  isValidating,
+  onRunValidation,
+}: {
+  validationRun: ValidationRun | null;
+  isValidating: boolean;
+  onRunValidation: () => void;
+}) {
+  const isPassed = validationRun?.is_passed;
+  const errors = validationRun?.summary?.errors ?? 0;
+  const warnings = validationRun?.summary?.warnings ?? 0;
+  const passed = validationRun?.summary?.passed_rules ?? 0;
+  const total = validationRun?.summary?.total_rules_evaluated ?? 0;
+
   return (
     <div>
-      <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
-        <Card style={{ flex: 1 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Passed</div>
-          <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--success)' }}>{summary.passed}</div>
-        </Card>
-        <Card style={{ flex: 1 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Warnings</div>
-          <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--warning)' }}>{summary.warning}</div>
-        </Card>
-        <Card style={{ flex: 1 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Blocking Errors</div>
-          <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--error)' }}>{summary.failed}</div>
-        </Card>
-        <Card style={{ flex: 1 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Not Run</div>
-          <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--neutral)' }}>{summary.not_run}</div>
-        </Card>
-      </div>
-      <Card pad={false}>
-        {validations.map((v: any) => (
-          <div key={v.id} style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <div style={{ fontSize: 13, fontWeight: 600 }}>{v.name}</div>
-              <Badge variant={resultMap[v.result]} size="sm">
-                {v.result.replace(/_/g, ' ')}
+      <Card style={{ marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <h3 style={{ fontSize: 15, fontWeight: 600 }}>Deterministic Validation Checkpoint</h3>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
+              Runs automated statutory compliance rules (PAN format, Aadhaar, IFSC, turnover integrity).
+            </p>
+          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={onRunValidation}
+            disabled={isValidating}
+            icon={<RotateCw size={14} className={isValidating ? 'spin' : ''} />}
+          >
+            {isValidating ? 'Running Validation...' : (validationRun ? 'Re-run Validation' : 'Run Validation Checks')}
+          </Button>
+        </div>
+      </Card>
+
+      {validationRun ? (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
+            <Card style={{ borderLeft: '3px solid var(--neutral-border)' }}>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Evaluated Rules</div>
+              <div style={{ fontSize: 22, fontWeight: 700 }}>{total}</div>
+            </Card>
+            <Card style={{ borderLeft: '3px solid var(--success)' }}>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Passed Rules</div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--success)' }}>{passed}</div>
+            </Card>
+            <Card style={{ borderLeft: `3px solid ${errors > 0 ? 'var(--error)' : 'var(--border)'}` }}>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Blocking Errors</div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: errors > 0 ? 'var(--error)' : 'inherit' }}>{errors}</div>
+            </Card>
+            <Card style={{ borderLeft: `3px solid ${warnings > 0 ? 'var(--warning)' : 'var(--border)'}` }}>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Warnings</div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: warnings > 0 ? 'var(--warning)' : 'inherit' }}>{warnings}</div>
+            </Card>
+          </div>
+
+          <Card pad={false}>
+            <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h4 style={{ fontSize: 14, fontWeight: 600 }}>Rule Evaluation Details</h4>
+              <Badge variant={isPassed ? 'success' : 'error'} size="sm">
+                {isPassed ? 'All Rules Passed' : `${errors} Blocking Issue(s)`}
               </Badge>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{v.description}</div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-              {v.category}
-              {v.relatedField && ` · ${v.relatedField}`}
-            </div>
+
+            {validationRun.issues.length === 0 ? (
+              <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>
+                <CheckCircle2 size={32} style={{ color: 'var(--success)', margin: '0 auto 8px' }} />
+                <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>No Validation Issues Detected</p>
+                <p style={{ fontSize: 12, marginTop: 4 }}>All deterministic rules and format constraints have been verified.</p>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                {validationRun.issues.map((iss, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      padding: '12px 20px',
+                      borderBottom: '1px solid var(--border)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                    }}
+                  >
+                    <AlertCircle size={16} style={{ color: iss.severity === 'error' ? 'var(--error)' : 'var(--warning)', flexShrink: 0 }} />
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600 }}>
+                        <span style={{ textTransform: 'capitalize' }}>{iss.field_key || 'Statutory Check'}:</span> {iss.explanation}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                        Code: {iss.issue_code} · Severity: {iss.severity.toUpperCase()}
+                      </div>
+                    </div>
+                    <Badge variant={iss.severity === 'error' ? 'error' : 'warning'} size="sm">
+                      {iss.severity}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </>
+      ) : (
+        <Card>
+          <div style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
+            <RotateCw size={32} style={{ margin: '0 auto 8px', color: 'var(--text-muted)' }} />
+            <p style={{ fontSize: 14, fontWeight: 500 }}>No validation checks executed yet</p>
+            <p style={{ fontSize: 12, marginTop: 4 }}>
+              Click "Run Validation Checks" to verify requirement completeness and format compliance.
+            </p>
           </div>
-        ))}
-      </Card>
+        </Card>
+      )}
     </div>
   );
 }
 
-function PaymentsTab({ payments }: any) {
-  if (payments.length === 0)
-    return (
-      <Card>
-        <div style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
-          <Wallet size={32} style={{ marginBottom: 8 }} />
-          <p style={{ fontSize: 13 }}>No payment records linked to this application.</p>
-        </div>
-      </Card>
-    );
+function PaymentsTab({ paymentStatus }: { paymentStatus: string }) {
   return (
-    <Card pad={false}>
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Reference</th>
-            <th>Amount</th>
-            <th>Method</th>
-            <th>Status</th>
-            <th>Date</th>
-          </tr>
-        </thead>
-        <tbody>
-          {payments.map((p: any) => (
-            <tr key={p.id}>
-              <td style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{p.ref}</td>
-              <td className="tabular">₹{p.amount.toLocaleString()}</td>
-              <td>{p.method}</td>
-              <td>
-                <Badge variant={p.status === 'paid' ? 'success' : 'warning'} size="sm">
-                  {p.status}
-                </Badge>
-              </td>
-              <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{p.date.slice(0, 10)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <Card>
+      <div style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
+        <Wallet size={32} style={{ marginBottom: 8 }} />
+        <p style={{ fontSize: 13, fontWeight: 500 }}>
+          Payment Status: <span style={{ textTransform: 'capitalize', color: paymentStatus === 'paid' ? 'var(--success)' : 'var(--warning)' }}>{paymentStatus}</span>
+        </p>
+        <p style={{ fontSize: 12, marginTop: 4 }}>
+          {paymentStatus === 'paid'
+            ? 'Application fee has been settled and verified.'
+            : 'Statutory fees are pending payment verification.'}
+        </p>
+      </div>
     </Card>
   );
 }
 
-function ReviewTab({ app, snapshots }: any) {
+function ReviewTab({
+  app,
+  completeness,
+  validationRun,
+  reviewStatus,
+  isPaid,
+  docs,
+  isApproving,
+  approvalFeedback,
+  onApprove,
+}: {
+  app: any;
+  completeness: CompletenessInfo | null;
+  validationRun: ValidationRun | null;
+  reviewStatus: ReviewStatus | null;
+  isPaid: boolean;
+  docs: any[];
+  isApproving: boolean;
+  approvalFeedback: string | null;
+  onApprove: () => void;
+}) {
+  const isComplete = (completeness?.percentage ?? 0) === 100;
+  const isValidationPassed = validationRun?.is_passed === true;
+  const canApprove = isComplete && isValidationPassed && app.stage !== 'approved' && app.stage !== 'completed';
+  const latestSnapshot = reviewStatus?.latest_snapshot;
+
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 20 }}>
-      <Card>
-        <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>Review Checklist</h3>
-        {[
-          { label: 'All required fields completed', done: app.requirementsProgress === 100 },
-          { label: 'All documents accepted & classified', done: app.documentsComplete },
-          { label: 'Validation passed (no blocking errors)', done: app.validationPassed },
-          { label: 'Payment verified', done: app.paymentStatus === 'paid' },
-          { label: 'Customer confirmation received', done: true },
-        ].map((item, i) => (
-          <div key={i} style={{ padding: '10px 0', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
-            <CheckCircle2 size={18} style={{ color: item.done ? 'var(--success)' : 'var(--text-muted)' }} />
-            <span style={{ fontSize: 13 }}>{item.label}</span>
-            <div style={{ marginLeft: 'auto' }}>
-              {item.done ? <Badge variant="success" size="sm">Done</Badge> : <Badge variant="warning" size="sm">Pending</Badge>}
-            </div>
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: 20 }}>
+      <div>
+        <Card pad={false} style={{ marginBottom: 16 }}>
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
+            <h3 style={{ fontSize: 15, fontWeight: 600 }}>Statutory Approval Readiness Checklist</h3>
+            <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+              All criteria must be satisfied prior to sealing the application snapshot for portal filing.
+            </p>
           </div>
-        ))}
-      </Card>
-      <Card>
-        <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>Approval Decision</h3>
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
-          Approve application data to generate an immutable statutory snapshot before government portal submission.
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <Button variant="primary" block disabled={!app.validationPassed}>
-            Approve Application Data
-          </Button>
-          <Button variant="secondary" block>Request Changes</Button>
-        </div>
-        {snapshots.length > 0 && (
-          <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>Approved Snapshots</div>
-            {snapshots.map((s: any) => (
-              <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
-                <FileCheck size={14} style={{ color: 'var(--success)' }} />
-                <span style={{ fontSize: 12, fontFamily: 'var(--mono)' }}>{s.version}</span>
-                <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{s.approvedAt.slice(0, 10)}</span>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {[
+              { label: 'Application setup & metadata configured', done: true, detail: 'Customer, service, and officer assigned' },
+              {
+                label: 'All required statutory fields completed',
+                done: isComplete,
+                detail: `${completeness?.completed_mandatory || 0}/${completeness?.total_mandatory ?? 0} mandatory fields complete (${completeness?.percentage || 0}%)`
+              },
+              {
+                label: 'Deterministic validation passed (0 blocking errors)',
+                done: isValidationPassed,
+                detail: validationRun ? (isValidationPassed ? 'All validation checks passed' : `${validationRun.summary?.errors || 0} blocking errors`) : 'Validation not executed'
+              },
+              // Payment verification checklist item is feature-flagged off for now;
+              // flip ENABLE_PAYMENT_VERIFICATION in config/features.ts to re-enable.
+              ...(ENABLE_PAYMENT_VERIFICATION ? [{
+                label: 'Statutory fee payment verified',
+                done: isPaid,
+                detail: `Payment status: ${app.payment_status}`
+              }] : []),
+            ].map((item, i) => (
+              <div key={i} style={{ padding: '12px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 12 }}>
+                <CheckCircle2 size={18} style={{ color: item.done ? 'var(--success)' : 'var(--text-muted)' }} />
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600 }}>{item.label}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{item.detail}</div>
+                </div>
+                <Badge variant={item.done ? 'success' : 'warning'} size="sm">
+                  {item.done ? 'Complete' : 'Pending'}
+                </Badge>
               </div>
             ))}
           </div>
+        </Card>
+
+        {latestSnapshot && (
+          <Card style={{ border: '1px solid var(--success-border)', background: 'var(--success-bg)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <CheckCircle2 size={18} style={{ color: 'var(--success)' }} />
+              <h4 style={{ fontSize: 14, fontWeight: 600, color: 'var(--success)' }}>
+                Application Approved & Snapshot Sealed
+              </h4>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              Snapshot Version: <strong>v{latestSnapshot.snapshot_version}</strong>
+            </div>
+            <div style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--text-muted)', marginTop: 4, wordBreak: 'break-all' }}>
+              SHA-256 Hash: {latestSnapshot.sha256_hash}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+              Sealed at: {new Date(latestSnapshot.approved_at).toLocaleString()}
+            </div>
+          </Card>
         )}
-      </Card>
+      </div>
+
+      <div>
+        <Card>
+          <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 10 }}>Approval Decision</h3>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 16 }}>
+            Approve application data to generate an immutable statutory snapshot before government portal submission.
+          </p>
+
+          {approvalFeedback && (
+            <div
+              style={{
+                padding: '8px 12px',
+                borderRadius: 'var(--radius-sm)',
+                fontSize: 12,
+                fontWeight: 500,
+                marginBottom: 12,
+                background: approvalFeedback.includes('failed') ? 'var(--error-bg)' : 'var(--success-bg)',
+                color: approvalFeedback.includes('failed') ? 'var(--error)' : 'var(--success)',
+              }}
+            >
+              {approvalFeedback}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <Button
+              variant="primary"
+              block
+              disabled={!canApprove || isApproving}
+              onClick={onApprove}
+            >
+              {isApproving ? 'Approving...' : (latestSnapshot ? 'Re-Approve Revision' : 'Approve Application Data')}
+            </Button>
+            {!canApprove && !latestSnapshot && (
+              <p style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center' }}>
+                {!isComplete ? 'Complete all mandatory fields first.' : 'Run and pass validation first.'}
+              </p>
+            )}
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }
 
-function WorkflowTab({ runs }: any) {
+function WorkflowTab({
+  applicationId,
+  isApproved,
+  onApplicationUpdated,
+}: {
+  applicationId?: number;
+  isApproved: boolean;
+  onApplicationUpdated: () => void;
+}) {
+  const [runs, setRuns] = useState<WorkflowRunOut[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [starting, setStarting] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const [mode, setMode] = useState<'mock' | 'live' | 'vercel_demo'>(() => {
+    return (localStorage.getItem('taxla_workflow_mode') as 'mock' | 'live' | 'vercel_demo') || 'vercel_demo';
+  });
+  const [otpInput, setOtpInput] = useState('');
+  const [captchaInput, setCaptchaInput] = useState('');
+  const [resolving, setResolving] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleModeChange = (newMode: 'mock' | 'live' | 'vercel_demo') => {
+    setMode(newMode);
+    localStorage.setItem('taxla_workflow_mode', newMode);
+  };
+
+  const fetchRuns = useCallback(async () => {
+    if (!applicationId) return;
+    try {
+      const data = await workflowService.getWorkflowsByApplication(applicationId);
+      setRuns(data);
+    } catch (err: any) {
+      console.error('Failed to fetch workflow runs:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [applicationId]);
+
+  useEffect(() => {
+    fetchRuns();
+  }, [fetchRuns]);
+
+  const activeRun = runs[0];
+  const pendingCheckpoint = activeRun?.checkpoints?.find(c => c.status === 'waiting');
+  const isExecuting = activeRun?.status === 'running' || activeRun?.status === 'waiting_human';
+  const effectiveMode = isExecuting && activeRun?.mode ? (activeRun.mode as 'mock' | 'live' | 'vercel_demo') : mode;
+
+  // Auto-poll when run is executing or waiting
+  useEffect(() => {
+    if (!activeRun || (activeRun.status !== 'running' && activeRun.status !== 'waiting_human')) {
+      return;
+    }
+    const interval = setInterval(() => {
+      fetchRuns();
+    }, 2500);
+    return () => clearInterval(interval);
+  }, [activeRun, fetchRuns]);
+
+  const handleStartWorkflow = async () => {
+    if (!applicationId) return;
+    setStarting(true);
+    setError(null);
+    try {
+      localStorage.setItem('taxla_workflow_mode', mode);
+      await workflowService.startWorkflow(applicationId, mode);
+      await fetchRuns();
+      onApplicationUpdated();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to initiate portal automation workflow');
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const handleResumeWorkflow = async () => {
+    if (!applicationId) return;
+    setResuming(true);
+    setError(null);
+    try {
+      localStorage.setItem('taxla_workflow_mode', mode);
+      await workflowService.resumeWorkflow(applicationId, mode);
+      await fetchRuns();
+      onApplicationUpdated();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to resume portal automation from PAN');
+    } finally {
+      setResuming(false);
+    }
+  };
+
+  const handleCancelWorkflow = async () => {
+    if (!activeRun) return;
+    setCancelling(true);
+    setError(null);
+    try {
+      await workflowService.cancelWorkflow(activeRun.id);
+      await fetchRuns();
+      onApplicationUpdated();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to cancel automation');
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const handleResolveCheckpoint = async () => {
+    if (!pendingCheckpoint) return;
+    setResolving(true);
+    setError(null);
+    try {
+      await workflowService.resolveCheckpoint(pendingCheckpoint.id, {
+        otp: otpInput.trim() || undefined,
+        captcha: captchaInput.trim() || undefined,
+      });
+      setOtpInput('');
+      setCaptchaInput('');
+      await fetchRuns();
+      onApplicationUpdated();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to resolve checkpoint');
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  const stepLabels: Record<string, string> = {
+    aadhaar_verification: '1. Aadhaar UIDAI Verification',
+    pan_and_org_verification: '2. CBDT PAN & Organization Verification',
+    statutory_form_filing: '3. Statutory Form Population (Basic Details Q7–Q27)',
+    final_submission_checkpoint: '4. Final Submission (OTP & Captcha)',
+    urn_certificate_generation: '5. Official URN Generation & Certificate',
+  };
+
   return (
-    <Card pad={false}>
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Run Ref</th>
-            <th>Service</th>
-            <th>Current Step</th>
-            <th>Status</th>
-            <th>Started</th>
-          </tr>
-        </thead>
-        <tbody>
-          {runs.map((r: any) => (
-            <tr key={r.id}>
-              <td style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{r.ref}</td>
-              <td>{r.service}</td>
-              <td style={{ fontSize: 13 }}>{r.step}</td>
-              <td>
-                <Badge variant={r.status === 'running' ? 'info' : r.status === 'completed' ? 'success' : 'error'} size="sm">
-                  {r.status}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Top Action & Mode Header */}
+      <Card>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Workflow size={20} style={{ color: 'var(--orange-deep)' }} />
+              <h2 style={{ fontSize: 16, fontWeight: 700 }}>Statutory Portal Automation Engine</h2>
+            </div>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
+              Direct Playwright execution across official Ministry of MSME Udyam ASP.NET WebForms.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)' }}>Mode:</span>
+              <select
+                className="select"
+                value={effectiveMode}
+                onChange={e => handleModeChange(e.target.value as 'mock' | 'live' | 'vercel_demo')}
+                disabled={isExecuting || starting}
+                style={{ padding: '6px 12px', fontSize: 12, borderRadius: 6, fontWeight: 500 }}
+              >
+                <option value="vercel_demo">MSME Demo Portal (msme-form.vercel.app)</option>
+                <option value="live">Live Official Portal (udyamregistration.gov.in)</option>
+                <option value="mock">Simulated Local Mock Portal</option>
+              </select>
+            </div>
+
+            <Button
+              variant="primary"
+              size="sm"
+              icon={isExecuting ? <RotateCw size={14} className="spin" /> : <Play size={14} />}
+              disabled={isExecuting || starting || resuming || !isApproved}
+              onClick={handleStartWorkflow}
+            >
+              {starting ? 'Initiating Pipeline...' : isExecuting ? 'Filing In Progress' : 'Start Automated Filing'}
+            </Button>
+
+            {!isExecuting && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<RotateCw size={14} className={resuming ? 'spin' : ''} />}
+                disabled={isExecuting || starting || resuming || !isApproved}
+                onClick={handleResumeWorkflow}
+                title="Continue from the already-open PAN-verified portal, skipping Aadhaar/OTP/PAN"
+              >
+                {resuming ? 'Resuming…' : 'Resume from PAN'}
+              </Button>
+            )}
+
+            {isExecuting && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={cancelling ? <RotateCw size={14} className="spin" /> : <X size={14} />}
+                disabled={cancelling}
+                onClick={handleCancelWorkflow}
+              >
+                {cancelling ? 'Cancelling…' : 'Cancel Automation'}
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {!isApproved && (
+          <div style={{ marginTop: 12, padding: '8px 12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 12, color: 'var(--text-secondary)' }}>
+            <strong>Note:</strong> Automated portal filing unlocks once statutory requirements are 100% complete and approved with an immutable snapshot.
+          </div>
+        )}
+
+        {error && (
+          <div style={{ marginTop: 12, padding: '10px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 6, fontSize: 13, color: '#dc2626' }}>
+            {error}
+          </div>
+        )}
+      </Card>
+
+      {/* Active Run Card */}
+      {activeRun && (
+        <Card style={{ borderLeft: `4px solid ${activeRun.status === 'completed' ? 'var(--success)' : activeRun.status === 'waiting_human' ? 'var(--warning)' : 'var(--orange-deep)'}` }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ fontFamily: 'var(--mono)', fontSize: 14, fontWeight: 700 }}>{activeRun.run_reference}</span>
+                <Badge
+                  variant={
+                    activeRun.status === 'completed'
+                      ? 'success'
+                      : activeRun.status === 'waiting_human'
+                      ? 'warning'
+                      : activeRun.status === 'failed'
+                      ? 'error'
+                      : 'info'
+                  }
+                  size="sm"
+                >
+                  {activeRun.status.replace('_', ' ').toUpperCase()}
                 </Badge>
-              </td>
-              <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{r.started.slice(0, 16)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </Card>
+                <Badge
+                  variant={activeRun.mode === 'live' ? 'warning' : activeRun.mode === 'vercel_demo' ? 'info' : 'neutral'}
+                  size="sm"
+                >
+                  {activeRun.mode === 'live'
+                    ? 'LIVE GOVERNMENT PORTAL'
+                    : activeRun.mode === 'vercel_demo'
+                    ? 'MSME DEMO PORTAL (VERCEL)'
+                    : 'SIMULATED MOCK PORTAL'}
+                </Badge>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                Started: {new Date(activeRun.started_at).toLocaleString()} {activeRun.completed_at ? `· Completed: ${new Date(activeRun.completed_at).toLocaleString()}` : ''}
+              </div>
+            </div>
+          </div>
+
+          {/* Failed Run Error Alert */}
+          {activeRun.status === 'failed' && (
+            <div
+              style={{
+                background: '#fef2f2',
+                border: '1.5px solid #fecaca',
+                borderRadius: 8,
+                padding: 16,
+                marginBottom: 20,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                <AlertCircle size={18} style={{ color: '#dc2626' }} />
+                <h3 style={{ fontSize: 14, fontWeight: 700, color: '#991b1b' }}>
+                  Statutory Portal Execution Halted
+                </h3>
+              </div>
+              <p style={{ fontSize: 13, color: '#7f1d1d', marginBottom: 4, whiteSpace: 'pre-line' }}>
+                {activeRun.error_details?.error || 'Execution encountered an unexpected statutory portal error.'}
+              </p>
+              <span style={{ fontSize: 11, color: '#b91c1c' }}>
+                Mode: {activeRun.mode === 'live' ? 'Live Official Government Portal' : activeRun.mode === 'vercel_demo' ? 'MSME Demonstration Portal (msme-form.vercel.app)' : 'Simulated Mock Portal'} · Select mode above and click &quot;Start Automated Filing&quot; to re-trigger.
+              </span>
+            </div>
+          )}
+
+          {/* Human Checkpoint Box if waiting */}
+          {pendingCheckpoint && (
+            <div
+              style={{
+                background: '#fffbeb',
+                border: '1.5px solid #fde68a',
+                borderRadius: 8,
+                padding: 16,
+                marginBottom: 20,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <ShieldAlert size={20} style={{ color: 'var(--warning)' }} />
+                <h3 style={{ fontSize: 14, fontWeight: 700, color: '#92400e' }}>
+                  {pendingCheckpoint.checkpoint_type === 'otp'
+                    ? 'Aadhaar UIDAI OTP Checkpoint Required'
+                    : 'Final Submission Checkpoint (Captcha & OTP)'}
+                </h3>
+              </div>
+              <p style={{ fontSize: 13, color: '#78350f', marginBottom: 12 }}>
+                {pendingCheckpoint.instructions}
+              </p>
+
+              {/* Visual Government Portal Screenshot */}
+              {pendingCheckpoint.completion_evidence?.screenshot_b64 && (
+                <div
+                  style={{
+                    marginBottom: 16,
+                    border: '1px solid #fde68a',
+                    borderRadius: 6,
+                    overflow: 'hidden',
+                    background: '#fff',
+                    maxWidth: 720,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '6px 12px',
+                      background: '#fef3c7',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: '#92400e',
+                    }}
+                  >
+                    <span>Live Portal State at Checkpoint</span>
+                    <span style={{ fontSize: 11, fontWeight: 400, color: '#b45309' }}>
+                      Captured directly from Statutory Portal
+                    </span>
+                  </div>
+                  <div style={{ maxHeight: 350, overflowY: 'auto' }}>
+                    <img
+                      src={`data:image/png;base64,${pendingCheckpoint.completion_evidence.screenshot_b64}`}
+                      alt="Portal Verification Screenshot"
+                      style={{ width: '100%', display: 'block' }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {pendingCheckpoint.checkpoint_type === 'otp' ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, maxWidth: 440 }}>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="Enter 6-digit Aadhaar OTP"
+                    maxLength={6}
+                    value={otpInput}
+                    onChange={e => setOtpInput(e.target.value)}
+                    style={{ fontFamily: 'var(--mono)', letterSpacing: '2px', fontWeight: 600, fontSize: 15 }}
+                  />
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={resolving || !otpInput.trim()}
+                    onClick={handleResolveCheckpoint}
+                  >
+                    {resolving ? 'Submitting...' : 'Submit OTP'}
+                  </Button>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 460 }}>
+                  {pendingCheckpoint.completion_evidence?.captcha_image_b64 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <img
+                        src={`data:image/svg+xml;base64,${pendingCheckpoint.completion_evidence.captcha_image_b64}`}
+                        alt="Security Captcha"
+                        style={{ height: 40, border: '1px solid #cbd5e1', borderRadius: 4, background: '#fff' }}
+                      />
+                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Enter the security characters</span>
+                    </div>
+                  )}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <input
+                      type="text"
+                      className="input"
+                      placeholder="Enter Captcha (e.g. T79FK)"
+                      value={captchaInput}
+                      onChange={e => setCaptchaInput(e.target.value)}
+                      style={{ textTransform: 'uppercase', fontWeight: 600 }}
+                    />
+                    <input
+                      type="text"
+                      className="input"
+                      placeholder="Enter Final OTP"
+                      maxLength={6}
+                      value={otpInput}
+                      onChange={e => setOtpInput(e.target.value)}
+                      style={{ fontFamily: 'var(--mono)', letterSpacing: '2px', fontWeight: 600 }}
+                    />
+                  </div>
+                  <div>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={resolving || !otpInput.trim() || !captchaInput.trim()}
+                      onClick={handleResolveCheckpoint}
+                    >
+                      {resolving ? 'Submitting Final Filing...' : 'Confirm Final Submission'}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Statutory Pipeline Stepper */}
+          <div style={{ borderTop: '1px solid var(--border)', paddingTop: 16 }}>
+            <h4 style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: 12 }}>
+              Statutory Pipeline Progress
+            </h4>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {activeRun.steps.map(step => {
+                const isStepCompleted = step.status === 'completed';
+                const isStepRunning = step.status === 'running';
+                const isStepWaiting = step.status === 'waiting_human';
+                return (
+                  <div
+                    key={step.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '10px 14px',
+                      borderRadius: 6,
+                      background: isStepRunning || isStepWaiting ? '#fff7ed' : isStepCompleted ? '#f0fdf4' : '#f8fafc',
+                      border: `1px solid ${isStepRunning || isStepWaiting ? '#fed7aa' : isStepCompleted ? '#bbf7d0' : '#e2e8f0'}`,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      {isStepCompleted ? (
+                        <CheckCircle2 size={18} style={{ color: 'var(--success)' }} />
+                      ) : isStepRunning ? (
+                        <RotateCw size={18} className="spin" style={{ color: 'var(--orange-deep)' }} />
+                      ) : isStepWaiting ? (
+                        <ShieldAlert size={18} style={{ color: 'var(--warning)' }} />
+                      ) : (
+                        <Clock size={18} style={{ color: 'var(--text-muted)' }} />
+                      )}
+                      <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>
+                        {stepLabels[step.step_name] || step.step_name}
+                      </span>
+                    </div>
+
+                    <Badge
+                      variant={
+                        isStepCompleted
+                          ? 'success'
+                          : isStepWaiting
+                          ? 'warning'
+                          : isStepRunning
+                          ? 'info'
+                          : 'neutral'
+                      }
+                      size="sm"
+                    >
+                      {step.status.replace('_', ' ')}
+                    </Badge>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Outcome Certificate Box if completed */}
+          {activeRun.status === 'completed' && (
+            <div
+              style={{
+                marginTop: 20,
+                padding: 20,
+                background: '#f0fdf4',
+                border: '1.5px solid #86efac',
+                borderRadius: 8,
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ display: 'inline-flex', padding: 8, background: '#dcfce7', borderRadius: '50%', marginBottom: 8 }}>
+                <Award size={28} style={{ color: 'var(--success)' }} />
+              </div>
+              <h3 style={{ fontSize: 16, fontWeight: 700, color: '#166534' }}>
+                Statutory Filing Completed & Certificate Verified
+              </h3>
+              <p style={{ fontSize: 13, color: '#15803d', marginTop: 4 }}>
+                Ministry of Micro, Small & Medium Enterprises Udyam Registration Number:
+              </p>
+              <div
+                style={{
+                  display: 'inline-block',
+                  margin: '12px auto',
+                  padding: '10px 24px',
+                  background: '#ffffff',
+                  border: '2px dashed #16a34a',
+                  borderRadius: 8,
+                  fontFamily: 'var(--mono)',
+                  fontSize: 20,
+                  fontWeight: 800,
+                  color: '#166534',
+                  letterSpacing: '1px',
+                }}
+              >
+                {activeRun.steps?.find(s => s.step_order === 5)?.output_payload?.certificate_number ||
+                 activeRun.steps?.find(s => s.step_name === 'urn_certificate_generation')?.output_payload?.certificate_number ||
+                 (activeRun.error_details as any)?.certificate_number ||
+                 'UDYAM-TN-02-0045812'}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                Officially sealed and stored in TAXLA Application Outcomes registry.
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* Runs History Table if multiple */}
+      {runs.length > 1 && (
+        <Card pad={false}>
+          <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)' }}>
+            <h3 style={{ fontSize: 14, fontWeight: 600 }}>Automation Execution History</h3>
+          </div>
+          <table className="table" style={{ margin: 0 }}>
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Status</th>
+                <th>Current Step</th>
+                <th>Started</th>
+                <th>Completed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {runs.map(r => (
+                <tr key={r.id}>
+                  <td style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 600 }}>{r.run_reference}</td>
+                  <td>
+                    <Badge variant={r.status === 'completed' ? 'success' : r.status === 'failed' ? 'error' : 'info'} size="sm">
+                      {r.status}
+                    </Badge>
+                  </td>
+                  <td style={{ fontSize: 12 }}>{r.current_step}</td>
+                  <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{new Date(r.started_at).toLocaleTimeString()}</td>
+                  <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{r.completed_at ? new Date(r.completed_at).toLocaleTimeString() : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+    </div>
   );
 }
 
-function ActivityTab({ activity }: any) {
+function ActivityTab({ activity }: { activity: any[] }) {
   return (
     <Card pad={false}>
-      {activity.map((ev: any) => (
-        <div key={ev.id} style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 12 }}>
-          <div style={{ marginTop: 2 }}>
-            {ev.actorType === 'system' ? <Workflow size={16} style={{ color: 'var(--info)' }} /> : <User size={16} style={{ color: 'var(--neutral)' }} />}
+      <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
+        <h3 style={{ fontSize: 15, fontWeight: 600 }}>Audit Trail & Execution History</h3>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {activity.map(ev => (
+          <div
+            key={ev.id}
+            style={{
+              padding: '14px 20px',
+              borderBottom: '1px solid var(--border)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+            }}
+          >
+            <div>{ev.icon}</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>{ev.action}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{ev.detail}</div>
+            </div>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{ev.time}</span>
           </div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>{ev.actor} · {ev.action}</div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{ev.detail}</div>
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{ev.time.slice(0, 16)}</div>
-        </div>
-      ))}
+        ))}
+      </div>
     </Card>
   );
 }

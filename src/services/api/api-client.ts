@@ -7,6 +7,18 @@ export interface RequestOptions extends RequestInit {
   idempotencyKey?: string;
 }
 
+/**
+ * A protected endpoint rejected us (no token, or an expired one). Drop the stale
+ * session and send the operator to /login, remembering the page to return to.
+ */
+function redirectToLogin(): void {
+  if (typeof window === 'undefined' || window.location.pathname === '/login') return;
+  setAuthToken(null);
+  localStorage.removeItem('taxla_user_session'); // AUTH_STORAGE_KEYS.USER
+  const next = window.location.pathname + window.location.search;
+  window.location.assign(`/login?next=${encodeURIComponent(next)}`);
+}
+
 export async function apiClient<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
   const { params, idempotencyKey, headers = {}, ...customConfig } = options;
 
@@ -37,6 +49,10 @@ export async function apiClient<T>(endpoint: string, options: RequestOptions = {
 
   try {
     const response = await fetch(url, config);
+
+    if (response.status === 401 && !endpoint.replace(/^\//, '').startsWith('auth/')) {
+      redirectToLogin();
+    }
 
     if (!response.ok) {
       let errorData: ApiErrorEnvelope | null = null;

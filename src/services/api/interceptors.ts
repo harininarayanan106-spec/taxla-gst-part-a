@@ -11,10 +11,21 @@ export const setAuthToken = (token: string | null) => {
 
 export const getAuthToken = (): string | null => authToken;
 
+function generateUUID(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 export function buildHeaders(customHeaders: HeadersInit = {}): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'X-Request-ID': crypto.randomUUID(),
+    'X-Request-ID': generateUUID(),
     ...(customHeaders as Record<string, string>),
   };
 

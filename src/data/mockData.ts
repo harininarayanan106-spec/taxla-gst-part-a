@@ -356,13 +356,18 @@ import {
   type BackendApplication,
 } from '@/services/api/applications.service';
 
+import {
+  employeeService,
+  type Employee as BackendEmployee,
+} from '@/services/api/employee.service';
+
 // Authenticated user ID should eventually come from AuthContext.
 // Zero is used only as an unassigned reference in this mock-data layer.
 // Do not use this value as the actual authenticated user's database ID.
 export const currentUserId = 0;
 
-// Employee data is loaded dynamically from the backend.
-// No hardcoded employee or fallback user is created here.
+// Employee data is loaded dynamically from the database.
+// No hardcoded employee or fake user is created here.
 export const employees: Employee[] = [];
 
 export const customers: Customer[] = [];
@@ -442,7 +447,7 @@ export function mapBackendApplication(a: BackendApplication): Application {
     customerId: a.customer_id,
     service: serviceDisplayName,
     stage: (a.stage as AppStage) || 'draft',
-    assignedTo: currentUserId,
+    assignedTo: a.assigned_to_user_id ?? currentUserId,
     priority: (a.priority as 'low' | 'medium' | 'high') || 'medium',
     paymentStatus:
       (a.payment_status as
@@ -475,13 +480,57 @@ export function mapBackendApplication(a: BackendApplication): Application {
   };
 }
 
+export function mapBackendEmployee(e: BackendEmployee): Employee {
+  const nameParts = (e.name || '').trim().split(/\s+/);
+  const initials =
+    nameParts.length >= 2
+      ? `${nameParts[0][0]}${nameParts[1][0]}`.toUpperCase()
+      : (nameParts[0]?.slice(0, 2) || 'EM').toUpperCase();
+
+  const isActive = e.account_status
+    ? e.account_status.toLowerCase() === 'active'
+    : true;
+
+  let role: Employee['role'] = 'Associate';
+  if (
+    e.role === 'Admin' ||
+    e.role === 'Operational Lead' ||
+    e.role === 'Reviewer' ||
+    e.role === 'Associate'
+  ) {
+    role = e.role;
+  } else if ((e.role as string)?.toLowerCase().includes('admin')) {
+    role = 'Admin';
+  } else if (
+    (e.role as string)?.toLowerCase().includes('lead') ||
+    (e.role as string)?.toLowerCase().includes('ops')
+  ) {
+    role = 'Operational Lead';
+  } else if ((e.role as string)?.toLowerCase().includes('review')) {
+    role = 'Reviewer';
+  }
+
+  return {
+    id: e.id,
+    name: e.name,
+    email: e.email,
+    role,
+    initials,
+    status: isActive ? 'active' : 'disabled',
+    assignedApps: 0,
+    openTasks: 0,
+    overdueTasks: 0,
+  };
+}
+
 // Database synchronization routine.
 export async function syncDatabaseState(): Promise<void> {
   try {
-    const [dbCustomers, dbLeads, dbApps] = await Promise.allSettled([
+    const [dbCustomers, dbLeads, dbApps, dbEmployees] = await Promise.allSettled([
       crmApi.getCustomers(),
       crmApi.getLeads(),
       applicationsApi.getApplications(),
+      employeeService.getEmployees({ limit: 100 }),
     ]);
 
     if (dbCustomers.status === 'fulfilled') {
@@ -508,10 +557,23 @@ export async function syncDatabaseState(): Promise<void> {
       });
     }
 
+    if (
+      dbEmployees.status === 'fulfilled' &&
+      dbEmployees.value?.items &&
+      dbEmployees.value.items.length > 0
+    ) {
+      employees.length = 0;
+
+      dbEmployees.value.items.forEach((employee) => {
+        employees.push(mapBackendEmployee(employee));
+      });
+    }
+
     broadcastUpdate('sync', {
       customersCount: customers.length,
       leadsCount: leads.length,
       appsCount: applications.length,
+      employeesCount: employees.length,
     });
   } catch (err) {
     console.error('Failed to sync state from database:', err);
@@ -951,6 +1013,7 @@ export async function addApplicationAsync(
       customer_name: customer?.name || 'Direct Client',
       customer_phone: customer?.phone || '+919800000000',
       service_code: serviceCode,
+      assigned_to_user_id: data.assignedTo ?? undefined,
       priority: data.priority || 'medium',
       stage: data.stage || 'draft',
       collection_method: data.collectionMethod || 'document_first',

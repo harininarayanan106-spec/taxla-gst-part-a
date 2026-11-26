@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Search, ArrowRight, ArrowLeft, Plus, UserPlus } from 'lucide-react';
 import { Button, Card, Badge, Field, Avatar } from '../../../components/ui';
-import { customers, services, getEmployee, employees, addApplicationAsync, addCustomerAsync, syncDatabaseState } from '../../../data/mockData';
+import { customers, services, employees, addApplicationAsync, addCustomerAsync, syncDatabaseState } from '../../../data/mockData';
+import { employeeService } from '../../../services/api/employee.service';
 
 export function CreateApplication() {
   const navigate = useNavigate();
@@ -10,12 +11,21 @@ export function CreateApplication() {
   const [customerId, setCustomerId] = useState<number | null>(null);
   const [serviceCode, setServiceCode] = useState('udyam');
   const [title, setTitle] = useState('');
-  const [assignee, setAssignee] = useState<number | null>(employees[0]?.id ?? null);
+  const [assignee, setAssignee] = useState<number | null>(() => {
+    return employees.length > 0 ? employees[0].id : null;
+  });
   const [priority, setPriority] = useState<'low' | 'medium' | 'high'>('medium');
   const [mode, setMode] = useState('manual');
   const [search, setSearch] = useState('');
   const [, setRefreshKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Employee fetch states
+  const [employeesList, setEmployeesList] = useState<Array<{ id: number; name: string; email: string; role?: string }>>(() => {
+    return employees.map(e => ({ id: e.id, name: e.name, email: e.email, role: e.role }));
+  });
+  const [isLoadingEmployees, setIsLoadingEmployees] = useState(employees.length === 0);
+  const [employeeLoadError, setEmployeeLoadError] = useState<string | null>(null);
 
   // Quick-add customer modal state
   const [showAddCustomer, setShowAddCustomer] = useState(false);
@@ -23,12 +33,55 @@ export function CreateApplication() {
   const [newCustBusiness, setNewCustBusiness] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
 
+  const fetchEmployees = async () => {
+    setIsLoadingEmployees(true);
+    setEmployeeLoadError(null);
+    try {
+      const response = await employeeService.getEmployees({
+        status: 'Active',
+        limit: 100,
+      });
+      const eligible = (response?.items || []).filter(
+        emp => emp.account_status?.toLowerCase() === 'active'
+      );
+      setEmployeesList(eligible);
+      setAssignee(prev => {
+        if (prev && eligible.some(e => e.id === prev)) {
+          return prev;
+        }
+        return eligible.length > 0 ? eligible[0].id : null;
+      });
+    } catch (err) {
+      console.error('Failed to load employees for assignment:', err);
+      // If we don't already have employees from mockData/sync, show error
+      if (employeesList.length === 0) {
+        setEmployeeLoadError('Unable to load employees. Retry');
+        setAssignee(null);
+      }
+    } finally {
+      setIsLoadingEmployees(false);
+    }
+  };
+
   useEffect(() => {
     syncDatabaseState();
-    const handleUpdate = () => setRefreshKey(k => k + 1);
+    fetchEmployees();
+    const handleUpdate = () => {
+      setRefreshKey(k => k + 1);
+      if (employees.length > 0) {
+        setEmployeesList(prev => prev.length === 0 ? employees.map(e => ({ id: e.id, name: e.name, email: e.email, role: e.role })) : prev);
+        setAssignee(prev => prev ?? (employees.length > 0 ? employees[0].id : null));
+      }
+    };
     window.addEventListener('taxla-data-updated', handleUpdate);
     return () => window.removeEventListener('taxla-data-updated', handleUpdate);
   }, []);
+
+  useEffect(() => {
+    if (step === 2 && employeesList.length === 0) {
+      fetchEmployees();
+    }
+  }, [step]);
 
   const steps = ['Customer', 'Service', 'Application Setup', 'Review'];
 
@@ -40,11 +93,12 @@ export function CreateApplication() {
 
   const selectedCustomer = customers.find(c => c.id === customerId);
   const selectedService = services.find(s => s.code === serviceCode);
+  const assignedEmployee = employeesList.find(e => e.id === assignee);
 
   const canProceed = () => {
     if (step === 0) return !!customerId;
     if (step === 1) return !!serviceCode && services.find(s => s.code === serviceCode)?.status === 'enabled';
-    if (step === 2) return !!assignee;
+    if (step === 2) return !isLoadingEmployees && !employeeLoadError && !!assignee;
     return true;
   };
 
@@ -256,9 +310,58 @@ export function CreateApplication() {
                   <input className="input" value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Udyam for Kumar Enterprises" />
                 </Field>
                 <Field label="Assigned employee" required>
-                  <select className="select" value={assignee ?? ''} onChange={e => setAssignee(e.target.value ? Number(e.target.value) : null)}>
-                    {employees.filter(e => e.status === 'active').map(e => <option key={e.id} value={e.id}>{e.name} — {e.role}</option>)}
-                  </select>
+                  {isLoadingEmployees && employeesList.length === 0 ? (
+                    <select className="select" disabled>
+                      <option value="">Loading employees...</option>
+                    </select>
+                  ) : employeeLoadError && employeesList.length === 0 ? (
+                    <div>
+                      <select className="select" disabled style={{ borderColor: 'var(--error)' }}>
+                        <option value="">Unable to load employees</option>
+                      </select>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                        <span style={{ fontSize: 12, color: 'var(--error)' }}>Unable to load employees.</span>
+                        <button
+                          type="button"
+                          onClick={fetchEmployees}
+                          style={{
+                            fontSize: 12,
+                            color: 'var(--orange)',
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            cursor: 'pointer',
+                            textDecoration: 'underline',
+                            fontWeight: 600,
+                          }}
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    </div>
+                  ) : employeesList.length === 0 ? (
+                    <div>
+                      <select className="select" disabled>
+                        <option value="">No eligible employees found</option>
+                      </select>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                        No eligible employees found.
+                      </div>
+                    </div>
+                  ) : (
+                    <select
+                      className="select"
+                      value={assignee ?? ''}
+                      onChange={e => setAssignee(e.target.value ? Number(e.target.value) : null)}
+                    >
+                      <option value="" disabled>Select an employee</option>
+                      {employeesList.map(e => (
+                        <option key={e.id} value={e.id}>
+                          {e.name} – {e.email}{e.role ? ` (${e.role})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </Field>
                 <Field label="Priority">
                   <select className="select" value={priority} onChange={e => setPriority(e.target.value as any)}>
@@ -286,7 +389,14 @@ export function CreateApplication() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <SummaryRow label="Customer" value={selectedCustomer ? `${selectedCustomer.name} — ${selectedCustomer.business}` : '—'} />
                 <SummaryRow label="Service" value={selectedService?.name ?? '—'} />
-                <SummaryRow label="Assigned to" value={getEmployee(assignee ?? undefined)?.name ?? '—'} />
+                <SummaryRow
+                  label="Assigned to"
+                  value={
+                    assignedEmployee
+                      ? `${assignedEmployee.name}${assignedEmployee.email ? ` – ${assignedEmployee.email}` : ''}`
+                      : '—'
+                  }
+                />
                 <SummaryRow label="Priority" value={priority} />
                 <SummaryRow label="Processing mode" value={mode} />
               </div>
@@ -322,7 +432,7 @@ export function CreateApplication() {
             </div>
             <div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>Assignment</div>
-              <div style={{ fontSize: 13 }}>{getEmployee(assignee ?? undefined)?.name ?? '—'}</div>
+              <div style={{ fontSize: 13 }}>{assignedEmployee?.name ?? '—'}</div>
             </div>
           </div>
         </Card>

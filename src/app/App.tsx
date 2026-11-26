@@ -9,7 +9,6 @@ import { AppShellProvider, useAppShell } from './providers/AppShellProvider';
 import { AuthProvider } from '@/context/AuthContext';
 
 import { Sidebar, TopBar } from './layouts/AppShell';
-import { PrototypeFlowLauncher } from './components/PrototypeFlowLauncher';
 import { syncDatabaseState } from '@/data/mockData';
 
 function AuthenticatedLayout({ children }: { children: ReactNode }) {
@@ -23,8 +22,6 @@ function AuthenticatedLayout({ children }: { children: ReactNode }) {
         <TopBar onToggleSidebar={toggle} collapsed={collapsed} />
         <div className="page-content">{children}</div>
       </div>
-
-      <PrototypeFlowLauncher />
     </div>
   );
 }

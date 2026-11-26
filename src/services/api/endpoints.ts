@@ -75,4 +75,13 @@ export const ENDPOINTS = {
     TASK_ASSIGNEE: (groupId: number, taskId: number) =>
       `/groups/${groupId}/tasks/${taskId}/assignee`,
   },
+
+  WORKFLOWS: {
+    START: (appId: number) => `/applications/${appId}/workflows/start`,
+    RESUME: (appId: number) => `/applications/${appId}/workflows/resume`,
+    BY_APPLICATION: (appId: number) => `/applications/${appId}/workflows`,
+    CANCEL: (runId: number) => `/workflows/runs/${runId}/cancel`,
+    PENDING_CHECKPOINTS: '/workflows/checkpoints/pending',
+    RESOLVE_CHECKPOINT: (checkpointId: number) => `/workflows/checkpoints/${checkpointId}/resolve`,
+  },
 } as const;
