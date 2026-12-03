@@ -1,6 +1,6 @@
+export { PublicRequirements } from './pages/PublicRequirementsForm';
 export {
   PublicLayout,
-  PublicRequirements,
   PublicDocuments,
   PublicConfirm,
   PublicPayment,

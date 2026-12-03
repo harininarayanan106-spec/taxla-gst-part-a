@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   FileText, CheckCircle2, AlertCircle, Clock, Wallet,
   Workflow, ArrowRight, Sparkles, RotateCw,
-  Play, ShieldAlert, ShieldCheck, Award, ExternalLink, Check, X
+  Play, ShieldAlert, Award, X
 } from 'lucide-react';
 import { Card, Badge, Avatar, Button, ProgressBar, PageHeader } from '../../../components/ui';
 import { EmptyState } from '../../../components/feedback/EmptyState';
@@ -22,9 +22,18 @@ import {
 import {
   workflowService,
   type WorkflowRunOut,
-  type HumanCheckpointOut,
 } from '../../../services/api/workflow.service';
 import apiClient from '../../../services/api/api-client';
+import { validateCheckpointInput } from '../../../services/api/workflow.service';
+import { newIdempotencyKey } from '../../../services/api/interceptors';
+import { Can } from '../../../components/auth/Can';
+import { PERMS, hasAll } from '../../../services/api/permissions';
+import { ArtifactImage } from '../../workflows/components/ArtifactImage';
+import { RunTimeline } from '../../workflows/components/RunTimeline';
+import { CertificateCard } from '../components/CertificateCard';
+import { DocumentUploadPanel } from '../components/DocumentUploadPanel';
+import { NicPicker } from '../../msme/components/NicPicker';
+import { useRunStream } from '../../../hooks/useRunStream';
 
 export function ApplicationWorkspace() {
   const { applicationId } = useParams();
@@ -416,6 +425,11 @@ export function ApplicationWorkspace() {
       </div>
 
       {/* Tab content */}
+      {(tab === 'overview' || tab === 'workflow') && (
+        <div style={{ marginBottom: 16 }}>
+          <CertificateCard applicationId={app.id} refreshKey={app.stage} />
+        </div>
+      )}
       {tab === 'overview' && (
         <OverviewTab
           app={app}
@@ -476,13 +490,21 @@ export function ApplicationWorkspace() {
         />
       )}
       {tab === 'requirements' && (
-        <RequirementsTab
-          app={app}
-          completeness={completeness}
-          navigate={navigate}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <RequirementsTab
+            app={app}
+            completeness={completeness}
+            navigate={navigate}
+          />
+          <NicPicker applicationId={app.id} />
+        </div>
       )}
-      {tab === 'documents' && <DocumentsTab docs={docs} navigate={navigate} />}
+      {tab === 'documents' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <DocumentUploadPanel applicationId={app.id} onAccepted={loadApplicationData} />
+          <DocumentsTab docs={docs} navigate={navigate} />
+        </div>
+      )}
       {tab === 'validation' && (
         <ValidationTab
           validationRun={validationRun}
@@ -1312,12 +1334,12 @@ function WorkflowTab({
 
   const activeRun = runs[0];
   const pendingCheckpoint = activeRun?.checkpoints?.find(c => c.status === 'waiting');
-  const isExecuting = activeRun?.status === 'running' || activeRun?.status === 'waiting_human';
+  const isExecuting = activeRun?.status === 'queued' || activeRun?.status === 'running' || activeRun?.status === 'waiting_human';
   const effectiveMode = isExecuting && activeRun?.mode ? (activeRun.mode as 'mock' | 'live' | 'vercel_demo') : mode;
 
   // Auto-poll when run is executing or waiting
   useEffect(() => {
-    if (!activeRun || (activeRun.status !== 'running' && activeRun.status !== 'waiting_human')) {
+    if (!activeRun || !['queued', 'running', 'waiting_human'].includes(activeRun.status)) {
       return;
     }
     const interval = setInterval(() => {
@@ -1326,13 +1348,19 @@ function WorkflowTab({
     return () => clearInterval(interval);
   }, [activeRun, fetchRuns]);
 
+  const canStartMode = hasAll(mode === 'live' ? [PERMS.WORKFLOWS_EXECUTE, PERMS.WORKFLOWS_EXECUTE_LIVE] : [PERMS.WORKFLOWS_EXECUTE]);
+  useRunStream(ev => { if (runs.some(r => r.id === ev.run_id)) fetchRuns(); }, isExecuting);
+
   const handleStartWorkflow = async () => {
     if (!applicationId) return;
+    if (mode === 'live' && !window.confirm(
+      'Start a LIVE filing on udyamregistration.gov.in? The entrepreneur must be available to share the Aadhaar OTP.')) return;
     setStarting(true);
     setError(null);
     try {
       localStorage.setItem('taxla_workflow_mode', mode);
-      await workflowService.startWorkflow(applicationId, mode);
+      // Same key for this click: a network retry replays the run instead of starting a duplicate.
+      await workflowService.startWorkflow(applicationId, mode, newIdempotencyKey());
       await fetchRuns();
       onApplicationUpdated();
     } catch (err: any) {
@@ -1373,15 +1401,20 @@ function WorkflowTab({
     }
   };
 
-  const handleResolveCheckpoint = async () => {
+  const handleResolveCheckpoint = async (panAction?: 'confirm' | 'cancel') => {
     if (!pendingCheckpoint) return;
+    const payload = panAction
+      ? { action: panAction }
+      : { otp: otpInput.trim() || undefined, captcha: captchaInput.trim() || undefined };
+    const invalid = validateCheckpointInput(pendingCheckpoint.checkpoint_type, payload);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     setResolving(true);
     setError(null);
     try {
-      await workflowService.resolveCheckpoint(pendingCheckpoint.id, {
-        otp: otpInput.trim() || undefined,
-        captcha: captchaInput.trim() || undefined,
-      });
+      await workflowService.resolveCheckpoint(pendingCheckpoint.id, payload);
       setOtpInput('');
       setCaptchaInput('');
       await fetchRuns();
@@ -1398,7 +1431,8 @@ function WorkflowTab({
     pan_and_org_verification: '2. CBDT PAN & Organization Verification',
     statutory_form_filing: '3. Statutory Form Population (Basic Details Q7–Q27)',
     final_submission_checkpoint: '4. Final Submission (OTP & Captcha)',
-    urn_certificate_generation: '5. Official URN Generation & Certificate',
+    urn_certificate_generation: '5. Official URN Generation',
+    certificate_download: '6. Certificate Capture',
   };
 
   return (
@@ -1436,13 +1470,13 @@ function WorkflowTab({
               variant="primary"
               size="sm"
               icon={isExecuting ? <RotateCw size={14} className="spin" /> : <Play size={14} />}
-              disabled={isExecuting || starting || resuming || !isApproved}
+              disabled={isExecuting || starting || resuming || !isApproved || !canStartMode}
               onClick={handleStartWorkflow}
             >
               {starting ? 'Initiating Pipeline...' : isExecuting ? 'Filing In Progress' : 'Start Automated Filing'}
             </Button>
 
-            {!isExecuting && (
+            {!isExecuting && mode === 'live' && hasAll([PERMS.WORKFLOWS_RESUME, PERMS.WORKFLOWS_EXECUTE_LIVE]) && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -1455,7 +1489,7 @@ function WorkflowTab({
               </Button>
             )}
 
-            {isExecuting && (
+            {isExecuting && hasAll([PERMS.WORKFLOWS_CANCEL]) && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -1570,7 +1604,7 @@ function WorkflowTab({
               </p>
 
               {/* Visual Government Portal Screenshot */}
-              {pendingCheckpoint.completion_evidence?.screenshot_b64 && (
+              {pendingCheckpoint.completion_evidence?.screenshot_artifact_id && (
                 <div
                   style={{
                     marginBottom: 16,
@@ -1599,16 +1633,35 @@ function WorkflowTab({
                     </span>
                   </div>
                   <div style={{ maxHeight: 350, overflowY: 'auto' }}>
-                    <img
-                      src={`data:image/png;base64,${pendingCheckpoint.completion_evidence.screenshot_b64}`}
+                    <ArtifactImage
+                      artifactId={pendingCheckpoint.completion_evidence.screenshot_artifact_id}
                       alt="Portal Verification Screenshot"
-                      style={{ width: '100%', display: 'block' }}
+                      style={{ width: '100%', display: 'block', borderRadius: 0 }}
                     />
                   </div>
                 </div>
               )}
 
-              {pendingCheckpoint.checkpoint_type === 'otp' ? (
+              {pendingCheckpoint.checkpoint_type === 'pan_review' ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 620 }}>
+                  {(pendingCheckpoint.completion_evidence?.issues || []).map((issue: any, idx: number) => (
+                    <div key={idx} style={{ fontSize: 13, color: '#78350f' }}>
+                      • {issue.message} {issue.intended || issue.actual ? `(record: ${issue.intended || '—'} / portal: ${issue.actual || '—'})` : ''}
+                    </div>
+                  ))}
+                  <Can permission={PERMS.CHECKPOINTS_RESOLVE}>
+                    <div style={{ display: 'flex', gap: 10 }}>
+                      <Button variant="primary" size="sm" disabled={resolving} onClick={() => handleResolveCheckpoint('confirm')}>
+                        Confirm & submit PAN as filled
+                      </Button>
+                      <Button variant="danger" size="sm" disabled={resolving}
+                        onClick={() => window.confirm('Cancel this filing so the application record can be corrected?') && handleResolveCheckpoint('cancel')}>
+                        Cancel filing to correct data
+                      </Button>
+                    </div>
+                  </Can>
+                </div>
+              ) : pendingCheckpoint.checkpoint_type === 'otp' ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, maxWidth: 440 }}>
                   <input
                     type="text"
@@ -1623,17 +1676,17 @@ function WorkflowTab({
                     variant="primary"
                     size="sm"
                     disabled={resolving || !otpInput.trim()}
-                    onClick={handleResolveCheckpoint}
+                    onClick={() => handleResolveCheckpoint()}
                   >
                     {resolving ? 'Submitting...' : 'Submit OTP'}
                   </Button>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 460 }}>
-                  {pendingCheckpoint.completion_evidence?.captcha_image_b64 && (
+                  {pendingCheckpoint.completion_evidence?.captcha_image_artifact_id && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <img
-                        src={`data:image/svg+xml;base64,${pendingCheckpoint.completion_evidence.captcha_image_b64}`}
+                      <ArtifactImage
+                        artifactId={pendingCheckpoint.completion_evidence.captcha_image_artifact_id}
                         alt="Security Captcha"
                         style={{ height: 40, border: '1px solid #cbd5e1', borderRadius: 4, background: '#fff' }}
                       />
@@ -1664,7 +1717,7 @@ function WorkflowTab({
                       variant="primary"
                       size="sm"
                       disabled={resolving || !otpInput.trim() || !captchaInput.trim()}
-                      onClick={handleResolveCheckpoint}
+                      onClick={() => handleResolveCheckpoint()}
                     >
                       {resolving ? 'Submitting Final Filing...' : 'Confirm Final Submission'}
                     </Button>
@@ -1815,6 +1868,7 @@ function WorkflowTab({
           </table>
         </Card>
       )}
+      {activeRun && <RunTimeline runId={activeRun.id} />}
     </div>
   );
 }

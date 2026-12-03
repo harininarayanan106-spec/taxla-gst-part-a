@@ -1,5 +1,5 @@
-
 import { apiClient, ENDPOINTS, setAuthToken } from '@/services/api';
+import { getRefreshToken, setRefreshToken } from '@/services/api/interceptors';
 import type {
   LoginCredentials,
   AuthResponse,
@@ -31,6 +31,8 @@ interface BackendLoginResponse {
   token: string;
   token_type: string;
   user: BackendAuthUser;
+  refresh_token?: string | null;
+  expires_in?: number | null;
 }
 
 interface BackendRegistrationResponse {
@@ -172,6 +174,7 @@ export const authService = {
     const user = toFrontendUser(response.user);
 
     setAuthToken(response.token);
+    setRefreshToken(response.refresh_token ?? null);
     localStorage.setItem(
       AUTH_STORAGE_KEYS.USER,
       JSON.stringify(user),
@@ -202,7 +205,13 @@ export const authService = {
   },
 
   logout(): void {
+    const refresh = getRefreshToken();
+    if (refresh) {
+      // Best effort: revoke the refresh token server-side (fire and forget).
+      apiClient(ENDPOINTS.AUTH.LOGOUT, { method: 'POST', body: JSON.stringify({ refresh_token: refresh }) }).catch(() => undefined);
+    }
     setAuthToken(null);
+    setRefreshToken(null);
     localStorage.removeItem(AUTH_STORAGE_KEYS.USER);
   },
 

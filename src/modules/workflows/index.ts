@@ -5,3 +5,5 @@ export { FailureReconciliation } from './pages/FailureReconciliation';
 export { RunHistory } from './pages/RunHistory';
 export { SnapshotHistory } from './pages/SnapshotHistory';
 export { AutomationRecoveryPanel } from './pages/AutomationRecoveryPanel';
+export { AutomationQueue } from './pages/AutomationQueue';
+export { WorkerStatus } from './pages/WorkerStatus';

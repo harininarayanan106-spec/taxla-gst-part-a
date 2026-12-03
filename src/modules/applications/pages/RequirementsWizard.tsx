@@ -24,8 +24,10 @@ import {
 } from '../../../data/nicCodes';
 import { Button, Card, Field, Badge, ProgressBar } from '../../../components/ui';
 import { EmptyState } from '../../../components/feedback/EmptyState';
+import { ClientLinkPanel } from '../components/ClientLinkPanel';
 import { applicationsApi, type BackendApplication } from '../../../services/api/applications.service';
 import { crmApi, type BackendCustomer } from '../../../services/api/crm.service';
+import { hasPermission, PERMS } from '../../../services/api/permissions';
 import {
   requirementsApi,
   type CompletenessInfo,
@@ -52,6 +54,10 @@ export const DEFAULT_FIELD_VALUES: Record<string, any> = {
   business_activity: 'Services',
   commencement_status: 'Yes',
   previous_uam_type: 'N/A',
+  // 4.2 / 4.3: the selects display "No" when empty, so the stored value must match what is shown
+  // (otherwise the field looks answered but stays "missing").
+  itr_filed: 'No',
+  gstin_status: 'No',
   emp_others: '0',
   gem_interest: 'No',
   treds_interest: 'No',
@@ -151,7 +157,8 @@ export function RequirementsWizard() {
       }
 
       // 3. Fetch Requirements and Field Values
-      const reqData = await requirementsApi.getRequirements(numericApplicationId);
+      // Editors see real values (audited reveal); others get masked Aadhaar/PAN/bank values.
+      const reqData = await requirementsApi.getRequirements(numericApplicationId, { reveal: hasPermission(PERMS.APPLICATIONS_UPDATE) });
       const incoming = reqData.values || {};
       const mergedValues: Record<string, any> = {
         ...DEFAULT_FIELD_VALUES,
@@ -295,6 +302,10 @@ export function RequirementsWizard() {
             <ProgressBar value={pct} />
           </div>
         </div>
+      </div>
+
+      <div style={{ marginBottom: 16 }}>
+        <ClientLinkPanel applicationId={app.id} onClientDataChanged={loadData} />
       </div>
 
       {saveMessage && (
@@ -459,7 +470,7 @@ export function RequirementsWizard() {
 }
 
 // 1. Business Form
-function BusinessForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
+export function BusinessForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
       <Field label="Enterprise Name" required>
@@ -533,7 +544,7 @@ function BusinessForm({ values, onChange }: { values: Record<string, any>; onCha
 }
 
 // 2. Authorised Person
-function PersonForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
+export function PersonForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
       <Field label="Authorised Partner / Signatory Legal Name" required>
@@ -606,7 +617,7 @@ function PersonForm({ values, onChange }: { values: Record<string, any>; onChang
 }
 
 // 3. Contact Details
-function ContactForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
+export function ContactForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
       <Field label="Primary Mobile Number (OTP Linked)" required helper="Aadhaar & Statutory Portal OTPs will be sent here">
@@ -645,7 +656,7 @@ function composeAddress(v: Record<string, any>): string {
     .join(', ');
 }
 
-function AddressForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
+export function AddressForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
   const setAddr = (key: string, val: string) => {
     onChange(key, val);
     onChange('official_address', composeAddress({ ...values, [key]: val }));
@@ -818,7 +829,7 @@ function PlantUnitsEditor({ values, onChange }: { values: Record<string, any>; o
 }
 
 // 5. Bank Information
-function BankForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
+export function BankForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
   const syncBankInfo = (acct: string, ifsc: string, bank: string) => {
     if (acct && ifsc) {
       onChange('bank_info', `${bank || 'Bank'} Acct: ${acct} | IFSC: ${ifsc}`);
@@ -883,7 +894,7 @@ function BankForm({ values, onChange }: { values: Record<string, any>; onChange:
 }
 
 // 6. Activity & NIC Codes (Udyam Q19 Major Activity + Q20 NIC activities)
-function ActivityForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
+export function ActivityForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
   return (
     <div style={{ display: 'grid', gap: 24 }}>
       <Field
@@ -1129,7 +1140,7 @@ function NicActivitiesEditor({ values, onChange }: { values: Record<string, any>
 }
 
 // 7. Enterprise Information
-function EnterpriseForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
+export function EnterpriseForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
       <Field label="Date of Incorporation / Registration" required helper="DD-MM-YYYY (day-month-year)">
@@ -1383,7 +1394,7 @@ function PortalInterestQuestions({ values, onChange }: { values: Record<string, 
 }
 
 // 8. Declarations
-function DeclarationsForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
+export function DeclarationsForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <label

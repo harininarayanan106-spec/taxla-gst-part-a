@@ -1,129 +1,81 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, PageHeader, Badge, TableContainer } from '../../../components/ui';
 import { workflowService, type WorkflowRunOut } from '../../../services/api/workflow.service';
-
-const statusMap: Record<string, 'info' | 'warning' | 'error' | 'success'> = {
-  running: 'info',
-  waiting_human: 'warning',
-  failed: 'error',
-  outcome_unknown: 'error',
-  completed: 'success',
-};
+import { useRunStream } from '../../../hooks/useRunStream';
+import { RUN_STATUS_BADGE, RUN_STATUS_LABEL } from '../constants/errorCodes';
 
 export function WorkflowMonitor() {
   const [runs, setRuns] = useState<WorkflowRunOut[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchRuns = async () => {
+  const fetchRuns = useCallback(async () => {
     try {
-      const data = await workflowService.getWorkflowsByApplication(3);
-      setRuns(data);
+      setRuns(await workflowService.listRuns(undefined, 200));
     } catch (err) {
       console.error('Failed to load workflow runs:', err);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchRuns();
-    const interval = setInterval(fetchRuns, 3000);
+    const interval = setInterval(fetchRuns, 15000);
     return () => clearInterval(interval);
-  }, []);
+  }, [fetchRuns]);
 
-  const summary = {
-    running: runs.filter(w => w.status === 'running').length,
-    waiting: runs.filter(w => w.status === 'waiting_human').length,
-    failed: runs.filter(w => w.status === 'failed').length,
-    unknown: 0,
-    completed: runs.filter(w => w.status === 'completed').length,
-  };
+  useRunStream(ev => {
+    if (ev.type.startsWith('RUN_') || ev.type.startsWith('CHECKPOINT_')) fetchRuns();
+  });
+
+  const count = (s: string) => runs.filter(w => w.status === s).length;
+  const tiles = [
+    { label: 'Queued', value: count('queued'), color: 'var(--text-muted)' },
+    { label: 'Running', value: count('running'), color: 'var(--info)' },
+    { label: 'Waiting for operator', value: count('waiting_human'), color: 'var(--warning)' },
+    { label: 'Outcome unknown', value: count('outcome_unknown'), color: 'var(--warning)' },
+    { label: 'Failed', value: count('failed'), color: 'var(--error)' },
+    { label: 'Completed', value: count('completed'), color: 'var(--success)' },
+  ];
 
   return (
     <div>
       <PageHeader
         title="Workflow Monitor"
-        subtitle="Real-time view of automation runs and background workflows."
-        breadcrumbs={[{ label: 'Automation', to: '/workflows' }, { label: 'Workflow Monitor' }]}
+        subtitle="All statutory filing runs for your organization (live)."
+        breadcrumbs={[{ label: 'Automation' }, { label: 'Workflow Monitor' }]}
       />
-
-      <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
-        <Card style={{ flex: 1, borderLeft: '3px solid var(--info)' }}>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Running</div>
-          <div style={{ fontSize: 24, fontWeight: 600, color: 'var(--info)' }}>{summary.running}</div>
-        </Card>
-        <Card style={{ flex: 1, borderLeft: '3px solid var(--warning)' }}>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Waiting Human</div>
-          <div style={{ fontSize: 24, fontWeight: 600, color: 'var(--warning)' }}>{summary.waiting}</div>
-        </Card>
-        <Card style={{ flex: 1, borderLeft: '3px solid var(--error)' }}>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Failed</div>
-          <div style={{ fontSize: 24, fontWeight: 600, color: 'var(--error)' }}>{summary.failed}</div>
-        </Card>
-        <Card style={{ flex: 1, borderLeft: '3px solid var(--success)' }}>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Completed</div>
-          <div style={{ fontSize: 24, fontWeight: 600, color: 'var(--success)' }}>{summary.completed}</div>
-        </Card>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 20 }}>
+        {tiles.map(t => (
+          <Card key={t.label}>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{t.label}</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: t.color }}>{t.value}</div>
+          </Card>
+        ))}
       </div>
 
       <TableContainer>
         <table className="table">
           <thead>
-            <tr>
-              <th>Run Ref</th>
-              <th>Application</th>
-              <th>Service</th>
-              <th>Current Step</th>
-              <th>Status</th>
-              <th>Started</th>
-              <th>Completed</th>
-              <th>Action</th>
-            </tr>
+            <tr><th>Run</th><th>Application</th><th>Mode</th><th>Current step</th><th>Status</th><th>Started</th></tr>
           </thead>
           <tbody>
-            {runs.length === 0 ? (
-              <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: '48px 16px', color: 'var(--text-muted)' }}>
-                  <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-primary)', marginBottom: 4 }}>
-                    {loading ? 'Loading automation runs...' : 'No workflow runs active'}
-                  </div>
-                  <div style={{ fontSize: 13 }}>
-                    Background automation runs and submission tasks will appear here in real time.
-                  </div>
-                </td>
+            {runs.map(r => (
+              <tr key={r.id}>
+                <td><Link to={`/workflows/runs/${r.id}`} style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 500 }}>{r.run_reference}</Link></td>
+                <td><Link to={`/applications/${r.application_id}`}>#{r.application_id}</Link></td>
+                <td><Badge variant={r.mode === 'live' ? 'orange' : 'neutral'} size="sm">{r.mode}</Badge></td>
+                <td style={{ fontSize: 13 }}>{r.current_step.replace(/_/g, ' ')}</td>
+                <td><Badge variant={RUN_STATUS_BADGE[r.status] || 'neutral'} size="sm">{RUN_STATUS_LABEL[r.status] || r.status}</Badge></td>
+                <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{new Date(r.started_at).toLocaleString()}</td>
               </tr>
-            ) : (
-              runs.map(r => (
-                <tr key={r.id}>
-                  <td style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 600 }}>{r.run_reference}</td>
-                  <td>
-                    <div style={{ fontSize: 12, fontWeight: 500 }}>TX-2026-0003</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Vasantharaj</div>
-                  </td>
-                  <td>MSME / Udyam Assistance</td>
-                  <td>{r.current_step}</td>
-                  <td>
-                    <Badge variant={statusMap[r.status] || 'neutral'} size="sm">
-                      {r.status.replace(/_/g, ' ')}
-                    </Badge>
-                  </td>
-                  <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    {new Date(r.started_at).toLocaleTimeString()}
-                  </td>
-                  <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    {r.completed_at ? new Date(r.completed_at).toLocaleTimeString() : '—'}
-                  </td>
-                  <td>
-                    <Link to={`/applications/3`} style={{ fontSize: 12, color: 'var(--orange-deep)', fontWeight: 600 }}>
-                      Open Workspace →
-                    </Link>
-                  </td>
-                </tr>
-              ))
-            )}
+            ))}
           </tbody>
         </table>
+        {!loading && runs.length === 0 && (
+          <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>No workflow runs yet.</div>
+        )}
       </TableContainer>
     </div>
   );

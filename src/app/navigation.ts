@@ -69,11 +69,13 @@ export const navSections: NavSection[] = [
   {
     title: 'Automation',
     items: [
-      { label: 'Workflow Monitor', path: '/automation', icon: Workflow },
-      { label: 'Human Checkpoints', path: '/automation/checkpoints', icon: ShieldAlert },
-      { label: 'Run History', path: '/automation/runs', icon: History },
-      { label: 'Failure Reconciliation', path: '/automation/reconciliation', icon: RefreshCw },
-      { label: 'Recovery Panel', path: '/automation/recovery', icon: AlertOctagon },
+      { label: 'Workflow Monitor', path: '/workflows', icon: Workflow },
+      { label: 'Checkpoint Inbox', path: '/workflows/checkpoints', icon: ShieldAlert },
+      { label: 'Automation Queue', path: '/workflows/queue', icon: ListTodo },
+      { label: 'Run History', path: '/workflows/history', icon: History },
+      { label: 'Outcome Reconciliation', path: '/workflows/reconciliation', icon: RefreshCw },
+      { label: 'Recovery Panel', path: '/workflows/recovery', icon: AlertOctagon },
+      { label: 'Workers & Portals', path: '/workflows/workers', icon: Plug },
     ],
   },
   {
@@ -108,7 +110,7 @@ export const navSections: NavSection[] = [
      },
       { label: 'Settings', path: '/admin/settings', icon: Settings },
       { label: 'Security & Retention', path: '/admin/security', icon: ShieldCheck },
-      { label: 'Audit Logs', path: '/admin/audit', icon: ScrollText },
+      { label: 'Audit Logs', path: '/admin/audit-logs', icon: ScrollText },
     ],
   },
 ];

@@ -54,6 +54,8 @@ import {
   FailureReconciliation,
   RunHistory,
   AutomationRecoveryPanel,
+  AutomationQueue,
+  WorkerStatus,
 } from '@/modules/workflows';
 
 import {
@@ -221,6 +223,14 @@ export function AppRouter({
         <Route path="/workflows/reconciliation" element={<FailureReconciliation />} />
         <Route path="/workflows/history" element={<RunHistory />} />
         <Route path="/workflows/recovery" element={<AutomationRecoveryPanel />} />
+        <Route path="/workflows/queue" element={<AutomationQueue />} />
+        <Route path="/workflows/workers" element={<WorkerStatus />} />
+        {/* Legacy /automation/* links */}
+        <Route path="/automation" element={<Navigate to="/workflows" replace />} />
+        <Route path="/automation/checkpoints" element={<Navigate to="/workflows/checkpoints" replace />} />
+        <Route path="/automation/runs" element={<Navigate to="/workflows/history" replace />} />
+        <Route path="/automation/reconciliation" element={<Navigate to="/workflows/reconciliation" replace />} />
+        <Route path="/automation/recovery" element={<Navigate to="/workflows/recovery" replace />} />
 
         {/* Payments */}
         <Route path="/payments" element={<PaymentsPage />} />

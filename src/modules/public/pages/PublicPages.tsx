@@ -19,7 +19,19 @@ function PublicHeader() {
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--surface-1)', display: 'flex', flexDirection: 'column' }}>
+    // body/#root are overflow:hidden app-wide (the staff shell scrolls internally), so the public
+    // pages must be their own scroll container or long form steps get cut off.
+    <div
+      id="public-scroll"
+      style={{
+        height: '100dvh',
+        overflowY: 'auto',
+        WebkitOverflowScrolling: 'touch',
+        background: 'var(--surface-1)',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
       <PublicHeader />
       <div style={{ flex: 1, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px' }}>
         <div style={{ width: '100%', maxWidth: 720 }}>{children}</div>

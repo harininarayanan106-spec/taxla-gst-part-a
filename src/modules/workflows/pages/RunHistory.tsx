@@ -1,46 +1,42 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader, Badge, TableContainer } from '../../../components/ui';
-import { workflowRuns, getApplication } from '../../../data/mockData';
+import { workflowService, TERMINAL_STATUSES, type WorkflowRunOut } from '../../../services/api/workflow.service';
+import { RUN_STATUS_BADGE, RUN_STATUS_LABEL, errorHelp } from '../constants/errorCodes';
 
 export function RunHistory() {
+  const [runs, setRuns] = useState<WorkflowRunOut[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    workflowService.listRuns(TERMINAL_STATUSES, 300)
+      .then(setRuns)
+      .catch(err => console.error('Failed to load run history', err))
+      .finally(() => setLoading(false));
+  }, []);
+
   return (
     <div>
-      <PageHeader title="Run History" subtitle="Searchable history of all automation runs." breadcrumbs={[{ label: 'Automation', to: '/workflows' }, { label: 'Run History' }]} />
-
+      <PageHeader title="Run History" subtitle="Finished, failed and reconciled filings." breadcrumbs={[{ label: 'Automation', to: '/workflows' }, { label: 'History' }]} />
       <TableContainer>
         <table className="table">
-          <thead><tr><th>Run Ref</th><th>Application</th><th>Service</th><th>Started</th><th>Duration</th><th>Final State</th><th>Checkpoints</th><th></th></tr></thead>
+          <thead><tr><th>Run</th><th>Application</th><th>Mode</th><th>Result</th><th>Reason</th><th>Finished</th></tr></thead>
           <tbody>
-            {workflowRuns.length === 0 ? (
-              <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: '48px 16px', color: 'var(--text-muted)' }}>
-                  <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-primary)', marginBottom: 4 }}>
-                    No run history recorded
-                  </div>
-                  <div style={{ fontSize: 13 }}>
-                    Completed and past automation runs will be archived and listed here.
-                  </div>
+            {runs.map(r => (
+              <tr key={r.id}>
+                <td><Link to={`/workflows/runs/${r.id}`} style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{r.run_reference}</Link></td>
+                <td><Link to={`/applications/${r.application_id}`}>#{r.application_id}</Link></td>
+                <td>{r.mode}</td>
+                <td><Badge variant={RUN_STATUS_BADGE[r.status] || 'neutral'} size="sm">{RUN_STATUS_LABEL[r.status] || r.status}</Badge></td>
+                <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  {r.status === 'completed' ? '—' : errorHelp(r.error_details?.error_code).title}
                 </td>
+                <td style={{ fontSize: 12 }}>{r.completed_at ? new Date(r.completed_at).toLocaleString() : '—'}</td>
               </tr>
-            ) : (
-              workflowRuns.map(r => {
-                const app = getApplication(r.appId);
-                return (
-                  <tr key={r.id} className="clickable" onClick={() => window.location.assign(`#/workflows/runs/${r.id}`)}>
-                    <td style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 500 }}>{r.ref}</td>
-                    <td style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{app?.ref || '—'}</td>
-                    <td>{r.service}</td>
-                    <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{r.started.slice(0, 10)}</td>
-                    <td style={{ fontSize: 12 }}>15 min</td>
-                    <td><Badge variant={r.status === 'completed' ? 'success' : r.status === 'failed' ? 'error' : 'warning'} size="sm">{r.status.replace(/_/g, ' ')}</Badge></td>
-                    <td style={{ fontSize: 12 }}>{r.checkpoint ? 1 : 0}</td>
-                    <td><Link to={`/workflows/runs/${r.id}`} style={{ fontSize: 12, color: 'var(--orange-deep)' }}>Details →</Link></td>
-                  </tr>
-                );
-              })
-            )}
+            ))}
           </tbody>
         </table>
+        {!loading && runs.length === 0 && <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>No finished runs yet.</div>}
       </TableContainer>
     </div>
   );

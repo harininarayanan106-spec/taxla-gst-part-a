@@ -83,8 +83,11 @@ export interface ReviewStatus {
 }
 
 export const requirementsApi = {
-  getRequirements: (appId: number) =>
-    apiClient<ApplicationRequirementsData>(`/applications/${appId}/requirements`),
+  /** reveal=true returns unmasked Aadhaar/PAN/bank values (requires applications.update; audited server-side). */
+  getRequirements: (appId: number, opts: { reveal?: boolean } = {}) =>
+    apiClient<ApplicationRequirementsData>(`/applications/${appId}/requirements`, {
+      params: opts.reveal ? { reveal: true } : undefined,
+    }),
 
   saveRequirements: (appId: number, values: Record<string, any>) =>
     apiClient<ApplicationRequirementsData>(`/applications/${appId}/requirements`, {

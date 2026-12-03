@@ -8,6 +8,7 @@ export const ENDPOINTS = {
     LOGIN: '/auth/login',
     REGISTER: '/auth/register',
     LOGOUT: '/auth/logout',
+    REFRESH: '/auth/refresh',
     CHANGE_PASSWORD: '/auth/change-password',
     ME: '/auth/me',
   },
@@ -80,8 +81,66 @@ export const ENDPOINTS = {
     START: (appId: number) => `/applications/${appId}/workflows/start`,
     RESUME: (appId: number) => `/applications/${appId}/workflows/resume`,
     BY_APPLICATION: (appId: number) => `/applications/${appId}/workflows`,
+    RUNS: '/workflows/runs',
+    RUN: (runId: number) => `/workflows/runs/${runId}`,
     CANCEL: (runId: number) => `/workflows/runs/${runId}/cancel`,
+    RETRY: (runId: number) => `/workflows/runs/${runId}/retry`,
+    RECONCILE: (runId: number) => `/workflows/runs/${runId}/reconcile`,
+    EVENTS: (runId: number) => `/workflows/runs/${runId}/events`,
+    STREAM: '/workflows/stream',
+    ARTIFACT: (artifactId: number) => `/workflows/artifacts/${artifactId}`,
     PENDING_CHECKPOINTS: '/workflows/checkpoints/pending',
     RESOLVE_CHECKPOINT: (checkpointId: number) => `/workflows/checkpoints/${checkpointId}/resolve`,
+  },
+
+  AUTOMATION: {
+    CONFIG: '/automation/config',
+    QUEUE: '/automation/queue',
+    PRIORITY: (runId: number) => `/automation/runs/${runId}/priority`,
+    BULK_START: '/automation/bulk-start',
+    WORKERS: '/automation/workers',
+    DRAIN: (workerId: string) => `/automation/workers/${encodeURIComponent(workerId)}/drain`,
+    PORTALS: '/automation/portals',
+    PORTAL: (code: string) => `/automation/portals/${code}`,
+    CHECKPOINT_RULES: '/automation/checkpoint-rules',
+    NOTIFICATIONS: '/automation/notifications',
+  },
+
+  AUDIT: {
+    LOGS: '/audit-logs',
+    VERIFY: '/audit-logs/verify-chain',
+  },
+
+  CERTIFICATES: {
+    BY_APPLICATION: (appId: number) => `/applications/${appId}/certificates`,
+    DOWNLOAD: (certId: number) => `/certificates/${certId}/download`,
+    VERIFY: (certId: number) => `/certificates/${certId}/verify`,
+  },
+
+  UDYAM: {
+    READINESS: '/msme/readiness',
+    SUMMARY: '/msme/summary',
+    CLASSIFY: '/msme/classify',
+    APP_CLASSIFICATION: (appId: number) => `/msme/applications/${appId}/classification`,
+    DUPLICATE_CHECK: '/msme/duplicate-check',
+    NIC_SEARCH: '/msme/nic/search',
+    APP_NIC: (appId: number) => `/msme/applications/${appId}/nic`,
+    APP_NIC_SUGGEST: (appId: number) => `/msme/applications/${appId}/nic/suggest`,
+    APP_NIC_DECISION: (appId: number, activityId: number) => `/msme/applications/${appId}/nic/${activityId}/decision`,
+    CONSENTS: (appId: number) => `/msme/applications/${appId}/consents`,
+  },
+
+  DOCUMENT_INTEL: {
+    UPLOAD: '/documents/upload',
+    FILE: (docId: number) => `/documents/${docId}/file`,
+    EXTRACT: (docId: number) => `/documents/${docId}/extract`,
+    CANDIDATES: (docId: number) => `/documents/${docId}/candidates`,
+    DECIDE: (candidateId: number, decision: 'accept' | 'reject') => `/documents/candidates/${candidateId}/${decision}`,
+  },
+
+  PAYMENTS: {
+    LIST: (appId: number) => `/applications/${appId}/payments`,
+    ORDER: (appId: number) => `/applications/${appId}/payments/order`,
+    MANUAL: (appId: number) => `/applications/${appId}/payments/manual`,
   },
 } as const;
