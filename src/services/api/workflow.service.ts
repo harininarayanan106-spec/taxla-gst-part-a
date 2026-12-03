@@ -4,7 +4,8 @@ import { newIdempotencyKey } from './interceptors';
 
 export type RunStatus =
   | 'queued' | 'running' | 'waiting_human' | 'completed' | 'failed' | 'cancelled' | 'outcome_unknown';
-export type RunMode = 'mock' | 'live' | 'vercel_demo' | 'demo';
+/** Official Udyam portal only (mock/demo portals removed 2026-12-03). */
+export type RunMode = 'live';
 
 export interface WorkflowStepOut {
   id: number;
@@ -112,7 +113,7 @@ export const TERMINAL_STATUSES: RunStatus[] = ['completed', 'failed', 'cancelled
 
 export const workflowService = {
   /** idempotencyKey: reuse the SAME key when retrying the same click (server replays instead of duplicating). */
-  async startWorkflow(appId: number, mode: RunMode = 'vercel_demo', idempotencyKey = newIdempotencyKey()): Promise<WorkflowRunOut> {
+  async startWorkflow(appId: number, mode: RunMode = 'live', idempotencyKey = newIdempotencyKey()): Promise<WorkflowRunOut> {
     return apiClient<WorkflowRunOut>(ENDPOINTS.WORKFLOWS.START(appId), {
       method: 'POST',
       body: JSON.stringify({ application_id: appId, mode }),

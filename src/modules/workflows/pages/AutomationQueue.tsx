@@ -20,7 +20,6 @@ export function AutomationQueue() {
   const [runs, setRuns] = useState<WorkflowRunOut[]>([]);
   const [config, setConfig] = useState<AutomationConfig | null>(null);
   const [bulkIds, setBulkIds] = useState('');
-  const [bulkMode, setBulkMode] = useState('mock');
   const [bulkResult, setBulkResult] = useState<string | null>(null);
   const canPrioritise = useCan(PERMS.WORKFLOWS_PAUSE);
   const canLive = useCan([PERMS.WORKFLOWS_EXECUTE, PERMS.WORKFLOWS_EXECUTE_LIVE]);
@@ -44,9 +43,9 @@ export function AutomationQueue() {
   const bulkStart = async () => {
     const ids = Array.from(new Set(bulkIds.split(/[\s,]+/).map(Number).filter(n => Number.isInteger(n) && n > 0)));
     if (!ids.length) return setBulkResult('Enter one or more application ids.');
-    if (bulkMode === 'live' && !window.confirm(`Start LIVE government filings for ${ids.length} application(s)?`)) return;
+    if (!window.confirm(`Start LIVE government filings for ${ids.length} application(s)?`)) return;
     try {
-      const res = await automationService.bulkStart(ids, bulkMode);
+      const res = await automationService.bulkStart(ids, 'live');
       const failed = res.results.filter(r => !r.ok);
       setBulkResult(`Started ${res.started}/${ids.length}.` + (failed.length ? ` Skipped: ${failed.map(f => `#${f.application_id} (${typeof f.error === 'string' ? f.error : f.error?.message ?? 'error'})`).join('; ')}` : ''));
       load();
@@ -65,12 +64,8 @@ export function AutomationQueue() {
           <div style={{ fontWeight: 600, marginBottom: 8 }}>Bulk start</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <input className="input" style={{ minWidth: 280, flex: 1 }} placeholder="Application ids, e.g. 12, 15, 18" value={bulkIds} onChange={e => setBulkIds(e.target.value)} />
-            <select className="select" value={bulkMode} onChange={e => setBulkMode(e.target.value)}>
-              <option value="mock">Mock portal</option>
-              <option value="vercel_demo">Demo portal</option>
-              <option value="live" disabled={!canLive}>Live portal</option>
-            </select>
-            <Button variant="primary" icon={<Play size={14} />} onClick={bulkStart}>Start</Button>
+            <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Official Udyam portal (live)</span>
+            <Button variant="primary" icon={<Play size={14} />} onClick={bulkStart} disabled={!canLive}>Start</Button>
           </div>
           {bulkResult && <div style={{ marginTop: 8, fontSize: 13, color: 'var(--text-secondary)' }}>{bulkResult}</div>}
         </Card>

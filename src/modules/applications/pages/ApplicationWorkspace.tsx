@@ -1302,19 +1302,13 @@ function WorkflowTab({
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [resuming, setResuming] = useState(false);
-  const [mode, setMode] = useState<'mock' | 'live' | 'vercel_demo'>(() => {
-    return (localStorage.getItem('taxla_workflow_mode') as 'mock' | 'live' | 'vercel_demo') || 'vercel_demo';
-  });
+  // Official Udyam portal only (mock/demo portals removed 2026-12-03).
+  const mode = 'live' as const;
   const [otpInput, setOtpInput] = useState('');
   const [captchaInput, setCaptchaInput] = useState('');
   const [resolving, setResolving] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const handleModeChange = (newMode: 'mock' | 'live' | 'vercel_demo') => {
-    setMode(newMode);
-    localStorage.setItem('taxla_workflow_mode', newMode);
-  };
 
   const fetchRuns = useCallback(async () => {
     if (!applicationId) return;
@@ -1335,7 +1329,6 @@ function WorkflowTab({
   const activeRun = runs[0];
   const pendingCheckpoint = activeRun?.checkpoints?.find(c => c.status === 'waiting');
   const isExecuting = activeRun?.status === 'queued' || activeRun?.status === 'running' || activeRun?.status === 'waiting_human';
-  const effectiveMode = isExecuting && activeRun?.mode ? (activeRun.mode as 'mock' | 'live' | 'vercel_demo') : mode;
 
   // Auto-poll when run is executing or waiting
   useEffect(() => {
@@ -1452,18 +1445,9 @@ function WorkflowTab({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)' }}>Mode:</span>
-              <select
-                className="select"
-                value={effectiveMode}
-                onChange={e => handleModeChange(e.target.value as 'mock' | 'live' | 'vercel_demo')}
-                disabled={isExecuting || starting}
-                style={{ padding: '6px 12px', fontSize: 12, borderRadius: 6, fontWeight: 500 }}
-              >
-                <option value="vercel_demo">MSME Demo Portal (msme-form.vercel.app)</option>
-                <option value="live">Live Official Portal (udyamregistration.gov.in)</option>
-                <option value="mock">Simulated Local Mock Portal</option>
-              </select>
+              <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)' }}>
+                Portal: Official Udyam (udyamregistration.gov.in)
+              </span>
             </div>
 
             <Button
@@ -1537,15 +1521,8 @@ function WorkflowTab({
                 >
                   {activeRun.status.replace('_', ' ').toUpperCase()}
                 </Badge>
-                <Badge
-                  variant={activeRun.mode === 'live' ? 'warning' : activeRun.mode === 'vercel_demo' ? 'info' : 'neutral'}
-                  size="sm"
-                >
-                  {activeRun.mode === 'live'
-                    ? 'LIVE GOVERNMENT PORTAL'
-                    : activeRun.mode === 'vercel_demo'
-                    ? 'MSME DEMO PORTAL (VERCEL)'
-                    : 'SIMULATED MOCK PORTAL'}
+                <Badge variant="warning" size="sm">
+                  LIVE GOVERNMENT PORTAL
                 </Badge>
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
@@ -1575,7 +1552,7 @@ function WorkflowTab({
                 {activeRun.error_details?.error || 'Execution encountered an unexpected statutory portal error.'}
               </p>
               <span style={{ fontSize: 11, color: '#b91c1c' }}>
-                Mode: {activeRun.mode === 'live' ? 'Live Official Government Portal' : activeRun.mode === 'vercel_demo' ? 'MSME Demonstration Portal (msme-form.vercel.app)' : 'Simulated Mock Portal'} · Select mode above and click &quot;Start Automated Filing&quot; to re-trigger.
+                Portal: Official Udyam (udyamregistration.gov.in) · Click &quot;Start Automated Filing&quot; to re-trigger.
               </span>
             </div>
           )}
