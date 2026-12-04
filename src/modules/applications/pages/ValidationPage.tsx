@@ -71,6 +71,7 @@ export function ValidationPage() {
     return (
       <div>
         <PageHeader
+          back
           breadcrumbs={[{ label: 'Applications', to: '/applications' }, { label: 'Validation' }]}
           title="Validation Results"
         />
@@ -96,6 +97,7 @@ export function ValidationPage() {
   return (
     <div>
       <PageHeader
+        back
         breadcrumbs={[
           { label: 'Applications', to: '/applications' },
           { label: app.application_number, to: `/applications/${app.id}` },

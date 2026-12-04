@@ -38,3 +38,17 @@ export const ENABLE_FIELD_MAPPING: boolean = FEATURE_FLAGS.ENABLE_FIELD_MAPPING;
 export const ENABLE_PROCESSING_QUEUE: boolean = FEATURE_FLAGS.ENABLE_PROCESSING_QUEUE;
 export const ENABLE_REPORTS: boolean = FEATURE_FLAGS.ENABLE_REPORTS;
 export const ENABLE_PAYMENT_VERIFICATION: boolean = FEATURE_FLAGS.ENABLE_PAYMENT_VERIFICATION;
+
+/**
+ * Live view of the filing bot's browser (noVNC served by the backend container on port 6080).
+ * Override with VITE_LIVE_VIEW_URL when the live view is hosted elsewhere.
+ */
+export const LIVE_VIEW_URL: string =
+  (import.meta.env.VITE_LIVE_VIEW_URL as string | undefined) ||
+  `http://${window.location.hostname}:6080/vnc.html?autoconnect=true&resize=scale&reconnect=true`;
+
+/** Open (or bring back) the live-view window. One window is reused for all clicks. */
+export function openLiveView(): void {
+  const w = window.open(LIVE_VIEW_URL, 'taxla-live-view');
+  w?.focus();
+}

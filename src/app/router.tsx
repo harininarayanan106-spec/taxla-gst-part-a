@@ -44,7 +44,7 @@ import {
 
 import { ReviewQueue, ReviewApproval } from '@/modules/review';
 import { ServicesPage, FieldMappingConfig } from '@/modules/services';
-import { ServiceUdyam } from '@/modules/msme';
+import { ServiceUdyam, MsmeApplicationData } from '@/modules/msme';
 import { ServiceGst } from '@/modules/gst';
 
 import {
@@ -196,6 +196,7 @@ export function AppRouter({
         {/* Services */}
         <Route path="/services" element={<Navigate to="/services/udyam" replace />} />
         <Route path="/services/udyam" element={<ServiceUdyam />} />
+        <Route path="/services/udyam/data" element={<MsmeApplicationData />} />
         <Route path="/services/gst" element={<ServiceGst />} />
 
         {ENABLE_FIELD_MAPPING ? (

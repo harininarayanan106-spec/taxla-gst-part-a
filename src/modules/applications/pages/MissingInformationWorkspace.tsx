@@ -98,6 +98,7 @@ export function MissingInformationWorkspace() {
     return (
       <div>
         <PageHeader
+          back
           breadcrumbs={[
             { label: 'Applications', to: '/applications' },
             { label: 'Missing Information' },
@@ -157,6 +158,7 @@ export function MissingInformationWorkspace() {
   return (
     <div>
       <PageHeader
+        back
         breadcrumbs={[
           { label: 'Applications', to: '/applications' },
           { label: app.application_number, to: `/applications/${app.id}` },

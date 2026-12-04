@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { Plus, Search, Smartphone, SlidersHorizontal, FolderKanban } from 'lucide-react';
 import { LinkButton, Card, PageHeader, Badge, Avatar, TableContainer, Button } from '../../../components/ui';
 import { applications, getCustomer, getEmployee, stageLabels, syncDatabaseState, type AppStage } from '../../../data/mockData';
@@ -34,7 +34,9 @@ const payBadgeMap: Record<string, 'warning' | 'success' | 'error' | 'neutral' | 
 export function ApplicationsPage() {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
-  const [stageFilter, setStageFilter] = useState('all');
+  const [searchParams] = useSearchParams();
+  // ?stage=... (e.g. from the MSME page pipeline) pre-selects the stage filter.
+  const [stageFilter, setStageFilter] = useState(() => searchParams.get('stage') || 'all');
   const [methodFilter, setMethodFilter] = useState('all');
   const [showExtendedColumns, setShowExtendedColumns] = useState(true);
   const [, setRefreshKey] = useState(0);

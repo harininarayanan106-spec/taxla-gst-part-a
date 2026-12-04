@@ -12,6 +12,8 @@ export type NavItem = {
   label: string;
   path: string;
   icon: LucideIcon;
+  /** Optional sub-menu (opens with the arrow next to the item). */
+  children?: { label: string; path: string }[];
 };
 export type NavSection = {
   title: string;
@@ -47,7 +49,13 @@ export const navSections: NavSection[] = [
   {
     title: 'Services',
     items: [
-      { label: 'MSME / Udyam', path: '/services/udyam', icon: FileCheck },
+      {
+        label: 'MSME / Udyam', path: '/services/udyam', icon: FileCheck,
+        children: [
+          { label: 'Overview', path: '/services/udyam' },
+          { label: 'Application Data', path: '/services/udyam/data' },
+        ],
+      },
       { label: 'GST Registration', path: '/services/gst', icon: Building2 },
       ...(ENABLE_FIELD_MAPPING ? [{ label: 'Field Mapping', path: '/services/field-mapping', icon: GitFork }] : []),
     ],

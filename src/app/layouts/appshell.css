@@ -347,3 +347,19 @@
   justify-content: center;
   padding: 10px;
 }
+
+/* Sidebar sub-menu (e.g. MSME / Udyam → Overview, Application Data) */
+.sidebar-item-row { position: relative; display: flex; align-items: center; }
+.sidebar-sub-toggle {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  border: none; background: none; border-radius: var(--radius-sm); color: var(--text-muted); cursor: pointer;
+}
+.sidebar-sub-toggle:hover { background: var(--surface-3); color: var(--text-primary); }
+.sidebar-sub { margin: 2px 0 6px 19px; padding-left: 12px; border-left: 1px solid var(--border); }
+.sidebar-sub-item {
+  display: block; padding: 6px 10px; border-radius: var(--radius-md); font-size: 13px;
+  color: var(--text-secondary); white-space: nowrap; margin-bottom: 1px;
+}
+.sidebar-sub-item:hover { background: var(--surface-2); color: var(--text-primary); }
+.sidebar-sub-item.is-active { color: var(--orange-deep); font-weight: 600; background: var(--orange-tint); }

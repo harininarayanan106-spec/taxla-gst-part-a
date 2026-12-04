@@ -77,6 +77,8 @@ export function Sidebar({
     return map;
   });
 
+  const [openSub, setOpenSub] = useState<Record<string, boolean>>({});
+
   return (
     <aside className={`sidebar ${collapsed ? 'sidebar-collapsed' : ''}`}>
       <div
@@ -142,19 +144,56 @@ export function Sidebar({
                     (item.path !== '/dashboard' &&
                       location.pathname.startsWith(item.path));
 
-                  return (
-                    <NavLink
-                      key={item.path}
-                      to={item.path}
-                      className={`sidebar-item ${
-                        active ? 'sidebar-item-active' : ''
-                      }`}
-                      {...(collapsed ? { 'data-tip': item.label } : {})}
-                    >
-                      <Icon size={18} style={{ flexShrink: 0 }} />
+                  const hasChildren = !!item.children?.length && !collapsed;
+                  const subOpen = hasChildren && (openSub[item.path] ?? active);
 
-                      {!collapsed && <span>{item.label}</span>}
-                    </NavLink>
+                  return (
+                    <div key={item.path}>
+                      <div className="sidebar-item-row">
+                        <NavLink
+                          to={item.path}
+                          end={hasChildren}
+                          className={`sidebar-item ${
+                            active ? 'sidebar-item-active' : ''
+                          }`}
+                          style={hasChildren ? { flex: 1, paddingRight: 30 } : undefined}
+                          {...(collapsed ? { 'data-tip': item.label } : {})}
+                        >
+                          <Icon size={18} style={{ flexShrink: 0 }} />
+
+                          {!collapsed && <span>{item.label}</span>}
+                        </NavLink>
+                        {hasChildren && (
+                          <button
+                            type="button"
+                            className="sidebar-sub-toggle"
+                            aria-label={subOpen ? `Hide ${item.label} menu` : `Show ${item.label} menu`}
+                            aria-expanded={subOpen}
+                            onClick={() => setOpenSub(s => ({ ...s, [item.path]: !subOpen }))}
+                          >
+                            <ChevronDown
+                              size={14}
+                              style={{ transform: subOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.15s' }}
+                            />
+                          </button>
+                        )}
+                      </div>
+
+                      {subOpen && (
+                        <div className="sidebar-sub">
+                          {item.children!.map(child => (
+                            <NavLink
+                              key={child.path}
+                              to={child.path}
+                              end
+                              className={({ isActive }) => `sidebar-sub-item ${isActive ? 'is-active' : ''}`}
+                            >
+                              {child.label}
+                            </NavLink>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
             </div>
@@ -710,13 +749,20 @@ function buildBreadcrumbs(
     notifications: 'Notifications',
     profile: 'My Profile',
     form: 'Requirements Form',
+    requirements: 'Application form',
+    data: 'Application Data',
+    'auto-fill-review': 'Auto-fill review',
+    'missing-info': 'Missing information',
+    validation: 'Validation',
+    intelligence: 'Document review',
+    gst: 'GST Registration',
   };
 
   return parts.map((p, i) => {
     const to = '/' + parts.slice(0, i + 1).join('/');
 
     return {
-      label: labelMap[p] || p.toUpperCase(),
+      label: labelMap[p] || (/^\d+$/.test(p) ? `#${p}` : p.charAt(0).toUpperCase() + p.slice(1).replace(/-/g, ' ')),
       to: i < parts.length - 1 ? to : undefined,
     };
   });
