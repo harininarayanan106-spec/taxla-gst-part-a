@@ -55,4 +55,9 @@ export const applicationsApi = {
       body: JSON.stringify(data),
     });
   },
+
+  /** Permanently delete an application and all its data. Cannot be undone. */
+  async deleteApplication(id: number): Promise<void> {
+    await apiClient<void>(ENDPOINTS.APPLICATIONS.BY_ID(id), { method: 'DELETE' });
+  },
 };

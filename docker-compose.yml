@@ -1,3 +1,7 @@
+# Start the backend compose first (it creates the API on the shared taxla-network).
+#   Staff app    http://localhost:3000
+#   Client form  http://localhost:4173/public/...   + public https URL from the `tunnel` service
+#   Skip the public tunnel:  docker compose up -d frontend
 services:
   frontend:
     build:
@@ -5,8 +9,24 @@ services:
       dockerfile: Dockerfile
     container_name: taxla-frontend
     restart: unless-stopped
+    volumes:
+      # :80 = staff app, :8088 = public client form only (everything else returns 404)
+      - ./nginx.client-form.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
-      - "3000:80"
+      - "3000:80"               # staff app
+      - "127.0.0.1:4173:8088"   # client form (local check of what the tunnel serves)
+    networks:
+      - taxla-network
+
+  # Public https link for the client requirement form (replaces start-client-form.bat).
+  # The URL changes on every restart; the backend picks it up automatically.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: taxla-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://taxla-frontend:8088
+    depends_on:
+      - frontend
     networks:
       - taxla-network
 
@@ -14,4 +34,3 @@ networks:
   taxla-network:
     name: taxla-network
     external: true
-

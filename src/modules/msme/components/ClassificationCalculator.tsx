@@ -5,6 +5,8 @@ import { udyamService, type ClassificationResult } from '@/services/api/ops.serv
 
 const fmtCr = (inr: string) => `₹${(Number(inr) / 1e7).toLocaleString('en-IN', { maximumFractionDigits: 2 })} cr`;
 
+const LABEL: Record<string, string> = { micro: 'Micro', small: 'Small', medium: 'Medium', not_eligible: 'Not eligible' };
+
 /** MSME classification (investment + turnover, exports excluded) using the server's effective-dated thresholds. */
 export function ClassificationCalculator() {
   const [investment, setInvestment] = useState('');
@@ -12,47 +14,53 @@ export function ClassificationCalculator() {
   const [exports, setExports] = useState('');
   const [result, setResult] = useState<ClassificationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const run = async () => {
     setError(null);
+    setBusy(true);
     try {
       setResult(await udyamService.classify(investment, turnover, exports || '0'));
     } catch (e: any) {
       setResult(null);
       setError(e?.message || 'Could not classify');
+    } finally {
+      setBusy(false);
     }
   };
 
   const variant = result?.category === 'not_eligible' ? 'error' : result ? 'success' : 'neutral';
+  const limits = result ? result.thresholds[result.category] : undefined;
 
   return (
     <Card>
-      <h3 style={{ fontSize: 15, marginBottom: 4, display: 'flex', gap: 8, alignItems: 'center' }}><Calculator size={16} /> MSME classification</h3>
-      <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>Accepts rupees or shorthand like "2.5 cr" / "50 lakh". Export turnover is excluded.</p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
-        <input className="input" placeholder="Investment (P&M / equipment)" value={investment} onChange={e => setInvestment(e.target.value)} />
+      <div className="calc-row">
+        <div className="calc-title">
+          <Calculator size={18} />
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 600 }}>MSME category calculator</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Type amounts like "2.5 cr" or "50 lakh"</div>
+          </div>
+        </div>
+        <input className="input" placeholder="Investment (machinery)" value={investment} onChange={e => setInvestment(e.target.value)} />
         <input className="input" placeholder="Total turnover" value={turnover} onChange={e => setTurnover(e.target.value)} />
-        <input className="input" placeholder="Export turnover (optional)" value={exports} onChange={e => setExports(e.target.value)} />
+        <input className="input" placeholder="Export turnover (optional)" value={exports} onChange={e => setExports(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && investment && turnover && run()} />
+        <Button variant="primary" onClick={run} disabled={!investment || !turnover || busy}>
+          {busy ? 'Checking…' : 'Find category'}
+        </Button>
       </div>
-      <Button variant="primary" size="sm" style={{ marginTop: 10 }} onClick={run} disabled={!investment || !turnover}>Classify</Button>
-      {error && <div style={{ color: 'var(--error)', fontSize: 12, marginTop: 8 }}>{error}</div>}
+
+      {error && <div style={{ color: 'var(--error)', fontSize: 13, marginTop: 10 }}>{error}</div>}
       {result && (
-        <div style={{ marginTop: 12 }}>
-          <Badge variant={variant}>{result.category === 'not_eligible' ? 'Not eligible' : result.category.toUpperCase()}</Badge>
-          <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginLeft: 8 }}>
-            by investment: {result.by_investment} · by turnover: {result.by_turnover} (higher applies)
+        <div className="calc-result">
+          <Badge variant={variant}>{LABEL[result.category] ?? result.category}</Badge>
+          <span>
+            By investment: <strong>{LABEL[result.by_investment] ?? result.by_investment}</strong> · by turnover:{' '}
+            <strong>{LABEL[result.by_turnover] ?? result.by_turnover}</strong> — the higher one applies.
+            {limits && <> Limit: {fmtCr(limits.max_investment_inr)} investment, {fmtCr(limits.max_turnover_inr)} turnover.</>}
           </span>
-          <table className="table" style={{ marginTop: 8, fontSize: 12 }}>
-            <thead><tr><th>Category</th><th>Max investment</th><th>Max turnover</th></tr></thead>
-            <tbody>
-              {Object.entries(result.thresholds).map(([cat, t]) => (
-                <tr key={cat} style={{ fontWeight: cat === result.category ? 600 : 400 }}>
-                  <td style={{ textTransform: 'capitalize' }}>{cat}</td><td>{fmtCr(t.max_investment_inr)}</td><td>{fmtCr(t.max_turnover_inr)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {result.warnings.map(w => <div key={w} style={{ fontSize: 12, color: 'var(--warning)', marginTop: 4 }}>⚠ {w}</div>)}
+          {result.warnings.map(w => <div key={w} style={{ width: '100%', fontSize: 12, color: 'var(--warning)' }}>⚠ {w}</div>)}
         </div>
       )}
     </Card>

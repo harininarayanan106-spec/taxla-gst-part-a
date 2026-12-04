@@ -11,6 +11,8 @@ import {
   Plus,
   Trash2,
   Search,
+  Send,
+  Check,
 } from 'lucide-react';
 import { STATE_NAMES, getDistricts } from '../../../data/indiaStates';
 import {
@@ -25,6 +27,8 @@ import {
 import { Button, Card, Field, Badge, ProgressBar } from '../../../components/ui';
 import { EmptyState } from '../../../components/feedback/EmptyState';
 import { ClientLinkPanel } from '../components/ClientLinkPanel';
+import { FieldIssuesContext } from '../../../components/forms/Field';
+import { stepForField, labelForField } from '../../msme/constants/udyamFields';
 import { applicationsApi, type BackendApplication } from '../../../services/api/applications.service';
 import { crmApi, type BackendCustomer } from '../../../services/api/crm.service';
 import { hasPermission, PERMS } from '../../../services/api/permissions';
@@ -32,6 +36,7 @@ import {
   requirementsApi,
   type CompletenessInfo,
   type ValidationRun,
+  type RequirementDefinition,
 } from '../../../services/api/requirements.service';
 
 export const wizardSteps = [
@@ -129,6 +134,8 @@ export function RequirementsWizard() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [definitions, setDefinitions] = useState<RequirementDefinition[]>([]);
+  const [showClientLink, setShowClientLink] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!numericApplicationId || isNaN(numericApplicationId)) {
@@ -166,6 +173,7 @@ export function RequirementsWizard() {
       };
       setValues(mergedValues);
       setCompleteness(reqData.completeness || null);
+      setDefinitions(Array.isArray(reqData.definitions) ? reqData.definitions : []);
 
       // 4. Fetch Latest Validation
       try {
@@ -270,204 +278,224 @@ export function RequirementsWizard() {
 
   const isReview = step === wizardSteps.length - 1;
   const pct = completeness?.percentage || 0;
+  const totalRequired = completeness?.total_mandatory ?? 0;
+  const doneRequired = completeness?.completed_mandatory ?? 0;
+  const businessName = values.business_name || customer?.legal_name || customer?.display_name || app.customer_business || app.customer_name || 'Application';
+
+  // Missing required fields per step, from the service's field definitions.
+  const isEmpty = (v: any) => v == null || (typeof v === 'string' && v.trim() === '') || (Array.isArray(v) && v.length === 0);
+  const missingByStep: number[] = wizardSteps.map(() => 0);
+  definitions.filter(d => d.is_required && isEmpty(values[d.field_key])).forEach(d => {
+    const idx = SECTION_TO_STEP[d.section];
+    if (idx != null) missingByStep[idx] += 1;
+  });
+  const hasDefinitions = definitions.some(d => d.is_required);
+
+  const failed = !!saveMessage?.includes('Failed');
+
+  // Validation problems (from the last check), per section, so they can be fixed right here.
+  const openIssues = (validationRun?.issues ?? []).filter(i => i.resolution_status !== 'resolved');
+  const issuesByStep: number[] = wizardSteps.map(() => 0);
+  openIssues.forEach(i => { const s = stepForField(i.field_key); if (s != null) issuesByStep[s] += 1; });
+  const stepIssues = openIssues.filter(i => stepForField(i.field_key) === step);
+  const fieldIssues: Record<string, string> = {};
+  stepIssues.forEach(i => { const l = i.field_key ? FORM_LABEL[i.field_key] : undefined; if (l && !fieldIssues[l]) fieldIssues[l] = i.explanation; });
+  const focusField = searchParams.get('field');
+  const focusLabel = focusField && stepForField(focusField) === step ? FORM_LABEL[focusField] ?? null : null;
 
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: 16,
-        }}
-      >
-        <Link
-          to={`/applications/${app.id}`}
-          style={{
-            fontSize: 13,
-            color: 'var(--orange-deep)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-          }}
-        >
-          ← Back to {app.application_number}
-        </Link>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-            Mandatory Fields: <strong>{completeness?.completed_mandatory || 0}/{completeness?.total_mandatory ?? 0}</strong> ({pct}%)
-          </span>
-          <div style={{ width: 100 }}>
-            <ProgressBar value={pct} />
-          </div>
+      {/* Header */}
+      <div className="wiz-header">
+        <div>
+          <Link to={`/applications/${app.id}`} className="wiz-back">
+            <ArrowLeft size={14} /> Back to application
+          </Link>
+          <h1 className="wiz-title">Application form</h1>
+          <p className="wiz-subtitle">
+            {businessName} · <span style={{ fontFamily: 'var(--mono)' }}>{app.application_number}</span>
+            {app.service_name ? ` · ${app.service_name}` : ''}
+          </p>
         </div>
-      </div>
-
-      <div style={{ marginBottom: 16 }}>
-        <ClientLinkPanel applicationId={app.id} onClientDataChanged={loadData} />
-      </div>
-
-      {saveMessage && (
-        <div
-          style={{
-            padding: '10px 14px',
-            background: saveMessage.includes('Failed') ? 'var(--error-bg)' : 'var(--success-bg)',
-            color: saveMessage.includes('Failed') ? 'var(--error)' : 'var(--success)',
-            borderRadius: 'var(--radius-md)',
-            fontSize: 13,
-            fontWeight: 500,
-            marginBottom: 16,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-          }}
+        <Button
+          variant={showClientLink ? 'primary' : 'secondary'}
+          icon={<Send size={15} />}
+          onClick={() => setShowClientLink(v => !v)}
         >
-          <CheckCircle2 size={16} />
-          <span>{saveMessage}</span>
+          {showClientLink ? 'Hide client link' : 'Send form to client'}
+        </Button>
+      </div>
+
+      {showClientLink && (
+        <div style={{ marginBottom: 16 }}>
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>
+            Share this link so the client can fill the form themselves. Their answers appear here automatically.
+          </p>
+          <ClientLinkPanel applicationId={app.id} onClientDataChanged={loadData} />
         </div>
       )}
 
-      {/* Stepper Navigation */}
-      <div
-        style={{
-          display: 'flex',
-          gap: 4,
-          marginBottom: 20,
-          overflowX: 'auto',
-          paddingBottom: 4,
-        }}
-      >
-        {wizardSteps.map((s, i) => (
-          <button
-            key={s.id}
-            onClick={() => setStep(i)}
-            style={{
-              padding: '8px 12px',
-              border: `1px solid ${step === i ? 'var(--orange)' : 'var(--border)'}`,
-              borderRadius: 'var(--radius-md)',
-              background: step === i ? 'var(--orange-tint)' : 'var(--white)',
-              color: step === i ? 'var(--orange-deep)' : 'var(--text-secondary)',
-              fontSize: 12,
-              fontWeight: step === i ? 600 : 400,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <span
-              style={{
-                width: 18,
-                height: 18,
-                borderRadius: '50%',
-                background: step === i ? 'var(--orange)' : 'var(--surface-3)',
-                color: step === i ? 'var(--white)' : 'var(--text-muted)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 10,
-                fontWeight: 700,
-              }}
-            >
-              {i + 1}
-            </span>
-            {s.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Step Form Container */}
-      <Card>
-        <div
-          style={{
-            marginBottom: 20,
-            borderBottom: '1px solid var(--border)',
-            paddingBottom: 12,
-          }}
-        >
-          <h2 style={{ fontSize: 16, fontWeight: 600 }}>
-            {wizardSteps[step].label}
-          </h2>
-          <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            {wizardSteps[step].description}
-          </p>
-        </div>
-
-        {step === 0 && <BusinessForm values={values} onChange={updateField} />}
-        {step === 1 && <PersonForm values={values} onChange={updateField} />}
-        {step === 2 && <ContactForm values={values} onChange={updateField} />}
-        {step === 3 && <AddressForm values={values} onChange={updateField} />}
-        {step === 4 && <BankForm values={values} onChange={updateField} />}
-        {step === 5 && <ActivityForm values={values} onChange={updateField} />}
-        {step === 6 && <EnterpriseForm values={values} onChange={updateField} />}
-        {step === 7 && <DeclarationsForm values={values} onChange={updateField} />}
-        {step === 8 && (
-          <ReviewForm
-            app={app}
-            customer={customer}
-            values={values}
-            completeness={completeness}
-            validationRun={validationRun}
-            isValidating={isValidating}
-            onRunValidation={handleRunValidation}
-            onNavigateStep={(idx) => setStep(idx)}
-          />
-        )}
-
-        {/* Wizard Footer Controls */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginTop: 28,
-            paddingTop: 16,
-            borderTop: '1px solid var(--border)',
-          }}
-        >
-          <Button
-            variant="secondary"
-            onClick={() => step > 0 && setStep(step - 1)}
-            disabled={step === 0}
-            icon={<ArrowLeft size={16} />}
-          >
-            Previous
-          </Button>
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Button
-              variant="ghost"
-              icon={<Save size={16} />}
-              onClick={handleSaveDraft}
-              disabled={isSaving}
-            >
-              {isSaving ? 'Saving...' : 'Save Draft'}
-            </Button>
-
-            {isReview ? (
-              <Button
-                variant="primary"
-                onClick={() => navigate(`/applications/${app.id}`)}
-              >
-                Return to Application Workspace
-              </Button>
+      <div className="wiz-layout">
+        {/* Left: progress + sections */}
+        <aside className="wiz-side">
+          <div className="wiz-progress">
+            {totalRequired > 0 ? (
+              <>
+                <div className="wiz-progress-top">
+                  <span>{pct === 100 ? 'All required fields filled' : `${totalRequired - doneRequired} required field${totalRequired - doneRequired === 1 ? '' : 's'} left`}</span>
+                  <strong>{pct}%</strong>
+                </div>
+                <ProgressBar value={pct} />
+              </>
             ) : (
-              <Button
-                variant="primary"
-                onClick={handleNextStep}
-                disabled={isSaving}
-              >
-                Next Step <ArrowRight size={16} />
-              </Button>
+              <div className="wiz-progress-top"><span>Fill each section, then review.</span></div>
             )}
           </div>
-        </div>
-      </Card>
+
+          <ol className="wiz-steps">
+            {wizardSteps.map((s, i) => {
+              const missing = missingByStep[i];
+              const complete = hasDefinitions && missing === 0 && i < wizardSteps.length - 1;
+              return (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    className={`wiz-step ${step === i ? 'is-active' : ''} ${complete ? 'is-complete' : ''}`}
+                    onClick={() => setStep(i)}
+                  >
+                    <span className="wiz-step-dot">{complete && step !== i ? <Check size={12} strokeWidth={3} /> : i + 1}</span>
+                    <span className="wiz-step-label">{s.label}</span>
+                    {missing > 0 ? (
+                      <span className="wiz-step-missing" title={`${missing} required field(s) missing`}>{missing}</span>
+                    ) : issuesByStep[i] > 0 ? (
+                      <span className="wiz-step-missing" title={`${issuesByStep[i]} validation error(s)`}>!</span>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </aside>
+
+        {/* Right: the current section */}
+        <Card>
+          <div className="wiz-section-head">
+            <div className="wiz-section-eyebrow">Section {step + 1} of {wizardSteps.length}</div>
+            <h2 className="wiz-section-title">{wizardSteps[step].label}</h2>
+            <p className="wiz-section-desc">{wizardSteps[step].description}</p>
+          </div>
+
+          {stepIssues.length > 0 && (
+            <div className="wiz-issues">
+              <div className="wiz-issues-title">
+                <AlertCircle size={16} /> Fix {stepIssues.length === 1 ? 'this problem' : `these ${stepIssues.length} problems`} in this section
+              </div>
+              <ul>
+                {stepIssues.map((i, n) => (
+                  <li key={n} className={i.field_key === focusField ? 'is-focus' : ''}>
+                    <strong>{labelForField(i.field_key)}:</strong> {i.explanation}
+                  </li>
+                ))}
+              </ul>
+              <div className="wiz-issues-hint">After fixing, click <strong>Save</strong>, then run the checks again in the Review section.</div>
+            </div>
+          )}
+
+          <FieldIssuesContext.Provider value={{ issues: fieldIssues, focus: focusLabel }}>
+
+          {step === 0 && <BusinessForm values={values} onChange={updateField} />}
+          {step === 1 && <PersonForm values={values} onChange={updateField} />}
+          {step === 2 && <ContactForm values={values} onChange={updateField} />}
+          {step === 3 && <AddressForm values={values} onChange={updateField} />}
+          {step === 4 && <BankForm values={values} onChange={updateField} />}
+          {step === 5 && <ActivityForm values={values} onChange={updateField} />}
+          {step === 6 && <EnterpriseForm values={values} onChange={updateField} />}
+          {step === 7 && <DeclarationsForm values={values} onChange={updateField} />}
+          {step === 8 && (
+            <ReviewForm
+              app={app}
+              customer={customer}
+              values={values}
+              completeness={completeness}
+              validationRun={validationRun}
+              isValidating={isValidating}
+              onRunValidation={handleRunValidation}
+              onNavigateStep={(idx) => setStep(idx)}
+            />
+          )}
+          </FieldIssuesContext.Provider>
+
+          {/* Footer */}
+          <div className="wiz-footer">
+            <Button
+              variant="ghost"
+              onClick={() => step > 0 && setStep(step - 1)}
+              disabled={step === 0}
+              icon={<ArrowLeft size={16} />}
+            >
+              Previous
+            </Button>
+
+            <div className="wiz-footer-right">
+              {saveMessage && (
+                <span className={`wiz-saved ${failed ? 'is-error' : ''}`}>
+                  {failed ? <AlertCircle size={14} /> : <CheckCircle2 size={14} />}
+                  {failed ? 'Could not save — try again' : 'Saved'}
+                </span>
+              )}
+              <Button variant="secondary" icon={<Save size={16} />} onClick={handleSaveDraft} disabled={isSaving}>
+                {isSaving ? 'Saving…' : 'Save'}
+              </Button>
+              {isReview ? (
+                <Button variant="primary" onClick={() => navigate(`/applications/${app.id}`)}>
+                  Done — back to application <ArrowRight size={16} />
+                </Button>
+              ) : (
+                <Button variant="primary" onClick={handleNextStep} disabled={isSaving}>
+                  Save & continue <ArrowRight size={16} />
+                </Button>
+              )}
+            </div>
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }
+
+/** Field key → the label shown on the form (used to mark a field that failed validation). */
+const FORM_LABEL: Record<string, string> = {
+  business_name: 'Enterprise Name', organization_type: 'Organization / Enterprise Type', email: 'Official Email',
+  pan: 'Enterprise PAN', pan_name: 'Name as per PAN', dob: 'Date of Birth / Incorporation (as per PAN)',
+  applicant_name: 'Authorised Partner / Signatory Legal Name', gender: 'Entrepreneur Gender',
+  social_category: 'Social Category', divyang: 'Specially Abled (Divyang)', aadhaar: 'Aadhaar Number',
+  signatory_pan: 'Signatory PAN', mobile: 'Primary Mobile Number (OTP Linked)',
+  addr_flat: 'Flat / Door / Block No.', addr_premises: 'Name of Premises / Building', addr_village: 'Village / Town',
+  addr_block: 'Block', addr_road: 'Road / Street / Lane', addr_city: 'City', addr_pincode: 'PIN Code',
+  addr_district: 'District', dic_center: 'District Industries Centre (DIC)',
+  bank_name: 'Bank Name', ifsc: 'IFS Code', bank_account: 'Bank Account Number', branch: 'Branch Name',
+  incorporation_date: 'Date of Incorporation / Registration', commencement_status: 'Business Commenced Status',
+  commencement_date: 'Date of Commencement (Q17)', itr_filed: 'Filed ITR for PY 2024-25? (4.2)',
+  gstin_status: 'Do you have GSTIN? (4.3)', gstin_number: 'GSTIN Number',
+  previous_uam: 'Previous EM-II / UAM Registration (Q16)', previous_uam_type: 'Previous EM-II / UAM Registration (Q16)',
+};
+
+/** Backend section names → wizard step index (used to show missing fields per section). */
+const SECTION_TO_STEP: Record<string, number> = {
+  'Business Identity': 0,
+  'Authorised Person': 1,
+  'Contact Details': 2,
+  'Address': 3,
+  'Address & DIC': 3,
+  'Address & Plants': 3,
+  'Plant Details': 3,
+  'Bank Information': 4,
+  'Activity & Classification': 5,
+  'Activity & NIC Codes': 5,
+  'Enterprise Information': 6,
+  'Tax, Investment & Turnover': 6,
+  'Declarations': 7,
+};
 
 // 1. Business Form
 export function BusinessForm({ values, onChange }: { values: Record<string, any>; onChange: (k: string, v: any) => void }) {

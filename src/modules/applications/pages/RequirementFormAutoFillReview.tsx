@@ -58,6 +58,7 @@ export function RequirementFormAutoFillReview() {
     return (
       <div>
         <PageHeader
+          back
           breadcrumbs={[
             { label: 'Applications', to: '/applications' },
             { label: 'Auto-Fill Review' },
@@ -184,6 +185,7 @@ export function RequirementFormAutoFillReview() {
   return (
     <div>
       <PageHeader
+        back
         breadcrumbs={[
           { label: 'Applications', to: '/applications' },
           { label: app.ref, to: `/applications/${app.id}` },

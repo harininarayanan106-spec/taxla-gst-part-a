@@ -6,6 +6,7 @@ export const PERMS = {
   APPLICATIONS_CREATE: 'applications.create',
   APPLICATIONS_UPDATE: 'applications.update',
   APPLICATIONS_APPROVE: 'applications.approve',
+  APPLICATIONS_CANCEL: 'applications.cancel',
   REQUIREMENTS_EDIT: 'requirements.edit',
   REQUIREMENTS_VALIDATE: 'requirements.validate',
   DOCUMENTS_READ: 'documents.read',
