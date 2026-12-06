@@ -30,6 +30,14 @@ export const FEATURE_FLAGS = {
   // row in the Statutory Approval Readiness Checklist (application workspace).
   // Set to true to re-enable the payment check in the readiness checklist.
   ENABLE_PAYMENT_VERIFICATION: false,
+
+  // Temporarily hidden pages. Sidebar item is removed and the page URL redirects to the dashboard.
+  // Routes and components are untouched - set a flag back to true to restore the page.
+  ENABLE_LEADS: false,              // Leads              (/leads)
+  ENABLE_FOLLOW_UPS: false,         // Follow-ups         (/follow-ups)
+  ENABLE_DOCUMENT_LIBRARY: false,   // Document Library   (/documents)
+  ENABLE_CHECKPOINT_INBOX: false,   // Checkpoint Inbox   (/workflows/checkpoints)
+  ENABLE_INTEGRATIONS: false,       // Integrations       (/admin/integrations)
 } as const;
 
 export const ENABLE_WHATSAPP: boolean = FEATURE_FLAGS.ENABLE_WHATSAPP;
@@ -38,6 +46,11 @@ export const ENABLE_FIELD_MAPPING: boolean = FEATURE_FLAGS.ENABLE_FIELD_MAPPING;
 export const ENABLE_PROCESSING_QUEUE: boolean = FEATURE_FLAGS.ENABLE_PROCESSING_QUEUE;
 export const ENABLE_REPORTS: boolean = FEATURE_FLAGS.ENABLE_REPORTS;
 export const ENABLE_PAYMENT_VERIFICATION: boolean = FEATURE_FLAGS.ENABLE_PAYMENT_VERIFICATION;
+export const ENABLE_LEADS: boolean = FEATURE_FLAGS.ENABLE_LEADS;
+export const ENABLE_FOLLOW_UPS: boolean = FEATURE_FLAGS.ENABLE_FOLLOW_UPS;
+export const ENABLE_DOCUMENT_LIBRARY: boolean = FEATURE_FLAGS.ENABLE_DOCUMENT_LIBRARY;
+export const ENABLE_CHECKPOINT_INBOX: boolean = FEATURE_FLAGS.ENABLE_CHECKPOINT_INBOX;
+export const ENABLE_INTEGRATIONS: boolean = FEATURE_FLAGS.ENABLE_INTEGRATIONS;
 
 /**
  * Live view of the filing bot's browser (noVNC served by the backend container on port 6080).

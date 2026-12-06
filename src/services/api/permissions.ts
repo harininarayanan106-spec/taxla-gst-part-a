@@ -12,6 +12,7 @@ export const PERMS = {
   DOCUMENTS_READ: 'documents.read',
   DOCUMENTS_UPLOAD: 'documents.upload',
   DOCUMENTS_DOWNLOAD: 'documents.download',
+  DOCUMENTS_DELETE: 'documents.delete',
   INTELLIGENCE_REVIEW: 'intelligence.review',
   PAYMENTS_READ: 'payments.read',
   PAYMENTS_CREATE: 'payments.create',

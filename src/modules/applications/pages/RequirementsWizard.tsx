@@ -28,10 +28,15 @@ import { Button, Card, Field, Badge, ProgressBar } from '../../../components/ui'
 import { EmptyState } from '../../../components/feedback/EmptyState';
 import { ClientLinkPanel } from '../components/ClientLinkPanel';
 import { FieldIssuesContext } from '../../../components/forms/Field';
+import { useQuery } from '@tanstack/react-query';
+import { FieldSourceContext, type FieldSourceInfo } from '../../../components/forms/FieldSourceContext';
+import { autofillService, docTypeLabel, pct as pctLabel } from '../../../services/api/autofill.service';
+import { DocumentBoxViewer } from '../components/DocumentBoxViewer';
 import { stepForField, labelForField } from '../../msme/constants/udyamFields';
 import { applicationsApi, type BackendApplication } from '../../../services/api/applications.service';
 import { crmApi, type BackendCustomer } from '../../../services/api/crm.service';
 import { hasPermission, PERMS } from '../../../services/api/permissions';
+import { TaxlaApiError } from '../../../services/api/types';
 import {
   requirementsApi,
   type CompletenessInfo,
@@ -127,17 +132,34 @@ export function RequirementsWizard() {
   const [app, setApp] = useState<BackendApplication | null>(null);
   const [customer, setCustomer] = useState<BackendCustomer | null>(null);
   const [values, setValues] = useState<Record<string, any>>({});
+  // What the server holds (no UI defaults) + its revisions: saves send only real changes, and the
+  // server refuses a field that changed elsewhere since it was loaded (no silent lost updates).
+  const [baseline, setBaseline] = useState<Record<string, any>>({});
+  const [revisions, setRevisions] = useState<Record<string, number>>({});
   const [completeness, setCompleteness] = useState<CompletenessInfo | null>(null);
   const [validationRun, setValidationRun] = useState<ValidationRun | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  // "From document" badges - display only (provenance of values filled from documents).
+  const sourcesQ = useQuery({
+    queryKey: ['field-sources', numericApplicationId, saveMessage],
+    queryFn: () => autofillService.sources(numericApplicationId),
+    enabled: Number.isFinite(numericApplicationId),
+  });
+  const [srcViewer, setSrcViewer] = useState<{ docId: number; title: string; key: string } | null>(null);
+  const srcViewerQ = useQuery({
+    queryKey: ['extraction', srcViewer?.docId],
+    queryFn: () => autofillService.extraction(srcViewer!.docId),
+    enabled: srcViewer != null,
+  });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [definitions, setDefinitions] = useState<RequirementDefinition[]>([]);
   const [showClientLink, setShowClientLink] = useState(false);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (keepEdits?: Record<string, any>) => {
     if (!numericApplicationId || isNaN(numericApplicationId)) {
       setLoadError('Invalid application ID');
       setIsLoading(false);
@@ -167,9 +189,12 @@ export function RequirementsWizard() {
       // Editors see real values (audited reveal); others get masked Aadhaar/PAN/bank values.
       const reqData = await requirementsApi.getRequirements(numericApplicationId, { reveal: hasPermission(PERMS.APPLICATIONS_UPDATE) });
       const incoming = reqData.values || {};
+      setBaseline(incoming);
+      setRevisions(reqData.revisions || {});
       const mergedValues: Record<string, any> = {
         ...DEFAULT_FIELD_VALUES,
         ...incoming,
+        ...(keepEdits || {}), // the user's own unsaved edits survive a reload after a stale save
       };
       setValues(mergedValues);
       setCompleteness(reqData.completeness || null);
@@ -194,6 +219,8 @@ export function RequirementsWizard() {
     loadData();
   }, [loadData]);
 
+  const sameValue = (a: any, b: any) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
   const updateField = (key: string, val: any) => {
     setValues(prev => ({ ...prev, [key]: val }));
   };
@@ -202,12 +229,20 @@ export function RequirementsWizard() {
     if (!app) return;
     setIsSaving(true);
     setSaveMessage(null);
+    // Send only what this user changed (UI defaults that are not stored yet count as changes), so an
+    // old tab can never write its stale copy of other fields over newer values.
+    const all = { ...DEFAULT_FIELD_VALUES, ...values };
+    const changed: Record<string, any> = {};
+    Object.entries(all).forEach(([k, v]) => { if (!sameValue(v, baseline[k])) changed[k] = v; });
     try {
-      const payloadValues = {
-        ...DEFAULT_FIELD_VALUES,
-        ...values,
-      };
-      const res = await requirementsApi.saveRequirements(app.id, payloadValues);
+      if (Object.keys(changed).length === 0) {
+        setSaveMessage('Draft saved successfully to statutory database.');
+        setTimeout(() => setSaveMessage(null), 3500);
+        return 'unchanged' as const;
+      }
+      const res = await requirementsApi.saveRequirements(app.id, changed, revisions);
+      setBaseline(res.values || {});
+      setRevisions(res.revisions || {});
       setValues({
         ...DEFAULT_FIELD_VALUES,
         ...res.values,
@@ -217,6 +252,16 @@ export function RequirementsWizard() {
       setTimeout(() => setSaveMessage(null), 3500);
       return res;
     } catch (err: any) {
+      if (err instanceof TaxlaApiError && err.statusCode === 409 && err.code === 'stale') {
+        const fields: string[] = Array.isArray((err.details as any)?.fields) ? (err.details as any).fields : [];
+        const keep: Record<string, any> = {};
+        Object.entries(changed).forEach(([k, v]) => { if (!fields.includes(k)) keep[k] = v; });
+        await loadData(keep);
+        setSaveMessage(`Failed to save: ${fields.map(f => labelForField(f)).join(', ') || 'some fields'} changed elsewhere `
+          + 'since you opened this form (for example filled from documents). The latest values are loaded and your other '
+          + 'edits are kept - check them and save again.');
+        return 'stale' as const;
+      }
       console.error('Save failed:', err);
       setSaveMessage('Failed to save draft. Please retry.');
     } finally {
@@ -225,7 +270,7 @@ export function RequirementsWizard() {
   };
 
   const handleNextStep = async () => {
-    await handleSaveDraft();
+    if ((await handleSaveDraft()) === 'stale') return;
     if (step < wizardSteps.length - 1) {
       setStep(step + 1);
     }
@@ -235,7 +280,7 @@ export function RequirementsWizard() {
     if (!app) return;
     setIsValidating(true);
     try {
-      await handleSaveDraft();
+      if ((await handleSaveDraft()) === 'stale') return;
       const val = await requirementsApi.executeValidation(app.id);
       setValidationRun(val);
     } catch (err) {
@@ -302,6 +347,37 @@ export function RequirementsWizard() {
   stepIssues.forEach(i => { const l = i.field_key ? FORM_LABEL[i.field_key] : undefined; if (l && !fieldIssues[l]) fieldIssues[l] = i.explanation; });
   const focusField = searchParams.get('field');
   const focusLabel = focusField && stepForField(focusField) === step ? FORM_LABEL[focusField] ?? null : null;
+
+  const sourceByLabel: Record<string, FieldSourceInfo> = {};
+  const sourceKeyByLabel: Record<string, string> = {};
+  Object.entries(sourcesQ.data ?? {}).forEach(([key, s]) => {
+    const label = FORM_LABEL[key];
+    if (!label) return;
+    if (s.attention) {
+      sourceByLabel[label] = {
+        text: s.attention === 'conflict' ? 'Documents disagree' : 'Document shows another value',
+        title: 'Open the document review to compare', attention: true,
+      };
+    } else if (s.source_type === 'document_extracted' && !s.human_edited && s.document_id) {
+      sourceByLabel[label] = {
+        text: `From ${docTypeLabel(s.doc_type)}${s.confidence != null ? ` · ${pctLabel(s.confidence)}` : ''}`,
+        title: `${s.document_name ?? 'Document'}${s.page ? `, page ${s.page}` : ''} - click to see where it was read`,
+        attention: false,
+      };
+    } else {
+      return;
+    }
+    sourceKeyByLabel[label] = key;
+  });
+  const openSource = (label: string) => {
+    const key = sourceKeyByLabel[label];
+    const s = key ? sourcesQ.data?.[key] : undefined;
+    if (key && s?.document_id && !s.attention) {
+      setSrcViewer({ docId: s.document_id, title: `${docTypeLabel(s.doc_type)} — ${s.document_name ?? ''}`, key });
+    } else {
+      navigate(`/applications/${numericApplicationId}/auto-fill-review`);
+    }
+  };
 
   return (
     <div>
@@ -402,6 +478,7 @@ export function RequirementsWizard() {
           )}
 
           <FieldIssuesContext.Provider value={{ issues: fieldIssues, focus: focusLabel }}>
+          <FieldSourceContext.Provider value={{ byLabel: sourceByLabel, open: openSource }}>
 
           {step === 0 && <BusinessForm values={values} onChange={updateField} />}
           {step === 1 && <PersonForm values={values} onChange={updateField} />}
@@ -423,7 +500,26 @@ export function RequirementsWizard() {
               onNavigateStep={(idx) => setStep(idx)}
             />
           )}
+          </FieldSourceContext.Provider>
           </FieldIssuesContext.Provider>
+          {srcViewer && (
+            <DocumentBoxViewer
+              docId={srcViewer.docId}
+              title={srcViewer.title}
+              pages={srcViewerQ.data?.run?.pages}
+              highlight={srcViewer.key}
+              boxes={(srcViewerQ.data?.candidates ?? []).map(c => ({
+                key: c.field_key, value: c.value, bbox: c.bbox, page: c.page, confidence: c.confidence, band: c.band,
+              }))}
+              onClose={() => setSrcViewer(null)}
+            />
+          )}
+
+          {saveMessage?.startsWith('Failed to save:') && (
+            <div role="alert" className="doc-msg is-error" style={{ margin: '12px 0', borderRadius: 8 }}>
+              {saveMessage.replace('Failed to save: ', 'Not saved: ')}
+            </div>
+          )}
 
           {/* Footer */}
           <div className="wiz-footer">

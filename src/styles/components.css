@@ -745,3 +745,14 @@
 .pf-live-dot.is-on { background: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,.2); animation: pf-pulse 1.4s infinite; }
 @keyframes pf-pulse { 50% { opacity: .35; } }
 .pf-live-frame { display: block; width: 100%; height: 640px; border: 0; background: #1f2937; }
+
+/* Toasts (components/feedback/Toast.tsx) */
+.toast-stack { position: fixed; right: 20px; bottom: 20px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; }
+.toast { display: flex; align-items: center; gap: 8px; min-width: 260px; max-width: 420px; padding: 10px 12px; border-radius: 8px;
+  background: var(--surface, #fff); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0,0,0,.12); font-size: 13px; }
+.toast span { flex: 1; }
+.toast button { display: inline-grid; place-items: center; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }
+.toast-success svg:first-child { color: var(--success, #16a34a); }
+.toast-error svg:first-child { color: var(--error); }
+.udy-del-reasons { margin: 0; padding-left: 18px; font-size: 13px; color: var(--error); line-height: 1.5; }
+.doc-btn.doc-btn-danger:hover:not(:disabled) { color: var(--error); background: var(--error-bg); }

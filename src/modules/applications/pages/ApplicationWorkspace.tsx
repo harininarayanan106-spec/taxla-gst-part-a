@@ -3,13 +3,13 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   FileText, CheckCircle2, AlertCircle, Clock, Wallet,
   Workflow, ArrowRight, RotateCw,
-  Play, ShieldAlert, Award, X, MonitorPlay, ClipboardEdit, Check, Lock, Upload, ShieldCheck, Hourglass, XCircle,
+  Play, ShieldAlert, Award, X, MonitorPlay, ClipboardEdit, Check, Lock, Upload, ShieldCheck, Hourglass, XCircle, Trash2,
 } from 'lucide-react';
 import { Card, Badge, Avatar, Button, ProgressBar, PageHeader } from '../../../components/ui';
 import { NextActionCard, Section, type ActionTone } from '../../../components/journey/Journey';
 import { EmptyState } from '../../../components/feedback/EmptyState';
 import { ENABLE_PROCESSING_QUEUE, ENABLE_PAYMENT_VERIFICATION, LIVE_VIEW_URL, openLiveView } from '../../../config/features';
-import { stageLabels } from '../../../data/mockData';
+import { stageLabels, syncDatabaseState } from '../../../data/mockData';
 import { applicationsApi, type BackendApplication } from '../../../services/api/applications.service';
 import { crmApi, type BackendCustomer } from '../../../services/api/crm.service';
 import { employeeService, type Employee } from '../../../services/api/employee.service';
@@ -28,10 +28,11 @@ import apiClient from '../../../services/api/api-client';
 import { validateCheckpointInput } from '../../../services/api/workflow.service';
 import { newIdempotencyKey } from '../../../services/api/interceptors';
 import { Can } from '../../../components/auth/Can';
-import { PERMS, hasAll } from '../../../services/api/permissions';
+import { PERMS, hasAll, hasPermission } from '../../../services/api/permissions';
 import { ArtifactImage } from '../../workflows/components/ArtifactImage';
 import { CertificateCard } from '../components/CertificateCard';
-import { DocumentUploadPanel } from '../components/DocumentUploadPanel';
+import { DocumentExtractionPanel } from '../components/DocumentExtractionPanel';
+import { DeleteApplicationModal } from '../components/DeleteApplicationModal';
 import { wizardSteps } from './RequirementsWizard';
 import { stepForField, labelForField } from '../../msme/constants/udyamFields';
 import { useRunStream } from '../../../hooks/useRunStream';
@@ -61,6 +62,7 @@ export function ApplicationWorkspace() {
   const [reviewStatus, setReviewStatus] = useState<ReviewStatus | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [isApproving, setIsApproving] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
   const [approvalFeedback, setApprovalFeedback] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -74,7 +76,9 @@ export function ApplicationWorkspace() {
       return;
     }
 
-    if (isInitial || !app) {
+    // Only the first load shows the full-page loader. (`app` here is the value from the first render - the
+    // callback only depends on the id - so checking it would unmount the open tab on every refresh.)
+    if (isInitial) {
       setIsLoading(true);
     }
     setLoadError(null);
@@ -339,8 +343,22 @@ export function ApplicationWorkspace() {
                 {app.priority} priority
               </Badge>
             )}
+            <Can permission={PERMS.APPLICATIONS_CANCEL}>
+              <Button variant="danger" size="sm" icon={<Trash2 size={14} />} onClick={() => setShowDelete(true)}>
+                Delete
+              </Button>
+            </Can>
           </>
         }
+      />
+      <DeleteApplicationModal
+        app={showDelete ? { id: app.id, application_number: app.application_number, name: customerBusiness !== 'Individual / Proprietorship' ? customerBusiness : customerName } : null}
+        onClose={() => setShowDelete(false)}
+        onDeleted={() => {
+          setShowDelete(false);
+          void syncDatabaseState();
+          navigate('/applications', { replace: true });
+        }}
       />
 
       {/* What to do now — always one instruction */}
@@ -419,7 +437,7 @@ export function ApplicationWorkspace() {
 
       {tab === 'documents' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <DocumentUploadPanel applicationId={app.id} onAccepted={loadApplicationData} />
+          <DocumentExtractionPanel applicationId={app.id} applicationNumber={app.application_number} onAccepted={loadApplicationData} />
         </div>
       )}
 
@@ -1144,7 +1162,8 @@ function ReviewTab({
 }) {
   const isComplete = (completeness?.percentage ?? 0) === 100;
   const isValidationPassed = validationRun?.is_passed === true;
-  const canApprove = isComplete && isValidationPassed && app.stage !== 'approved' && app.stage !== 'completed';
+  const mayApprove = hasPermission(PERMS.APPLICATIONS_APPROVE); // reviewers only: the preparer cannot approve their own data
+  const canApprove = mayApprove && isComplete && isValidationPassed && app.stage !== 'approved' && app.stage !== 'completed';
   const latestSnapshot = reviewStatus?.latest_snapshot;
   const totalReq = completeness?.total_mandatory ?? 0;
   const doneReq = completeness?.completed_mandatory ?? 0;
@@ -1215,6 +1234,11 @@ function ReviewTab({
           <div className="apv-foot-text">
             {approvalFeedback ? (
               <span className={ok ? 'apv-ok' : 'apv-err'}>{approvalFeedback}</span>
+            ) : !mayApprove ? (
+              <span>
+                <Lock size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                Only a reviewer (Review Officer, Ops Lead or Admin) can approve. Finish the checks, then ask a reviewer to approve.
+              </span>
             ) : pending.length > 0 ? (
               <span>Finish {pending.map(c => c.label.toLowerCase()).join(' and ')} first.</span>
             ) : latestSnapshot ? (
@@ -1223,7 +1247,8 @@ function ReviewTab({
               <span className="apv-ok">Everything is ready. You can approve now.</span>
             )}
           </div>
-          <Button variant="primary" disabled={!canApprove || isApproving} onClick={onApprove} icon={<ShieldCheck size={15} />}>
+          <Button variant="primary" disabled={!canApprove || isApproving} onClick={onApprove} icon={<ShieldCheck size={15} />}
+            title={mayApprove ? undefined : 'Only reviewers can approve'}>
             {isApproving ? 'Approving…' : latestSnapshot ? 'Approve again' : 'Approve application'}
           </Button>
         </div>

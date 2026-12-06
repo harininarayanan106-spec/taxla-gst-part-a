@@ -26,6 +26,8 @@ export interface ApplicationRequirementsData {
   definitions: RequirementDefinition[];
   values: Record<string, any>;
   completeness: CompletenessInfo;
+  /** field_key -> stored revision (for the stale-write guard on save). */
+  revisions?: Record<string, number>;
 }
 
 export interface MissingItem {
@@ -89,10 +91,11 @@ export const requirementsApi = {
       params: opts.reveal ? { reveal: true } : undefined,
     }),
 
-  saveRequirements: (appId: number, values: Record<string, any>) =>
+  /** baseRevisions: revisions the editor loaded; the server answers 409 {code:'stale'} if a field changed since. */
+  saveRequirements: (appId: number, values: Record<string, any>, baseRevisions?: Record<string, number>) =>
     apiClient<ApplicationRequirementsData>(`/applications/${appId}/requirements`, {
       method: 'PUT',
-      body: JSON.stringify({ values }),
+      body: JSON.stringify(baseRevisions ? { values, base_revisions: baseRevisions } : { values }),
     }),
 
   getCompleteness: (appId: number) =>

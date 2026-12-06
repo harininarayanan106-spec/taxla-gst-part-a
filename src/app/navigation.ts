@@ -6,6 +6,7 @@ import {
 import {
   ENABLE_WHATSAPP, ENABLE_MSME_UDYAM, ENABLE_FIELD_MAPPING,
   ENABLE_PROCESSING_QUEUE, ENABLE_REPORTS,
+  ENABLE_LEADS, ENABLE_FOLLOW_UPS, ENABLE_DOCUMENT_LIBRARY, ENABLE_CHECKPOINT_INBOX, ENABLE_INTEGRATIONS,
 } from '@/config/features';
 
 export type NavItem = {
@@ -34,9 +35,9 @@ export const navSections: NavSection[] = [
           { label: 'WhatsApp Automation', path: '/whatsapp-automation', icon: Bot },
         ]
         : []),
-      { label: 'Leads', path: '/leads', icon: UserPlus },
+      ...(ENABLE_LEADS ? [{ label: 'Leads', path: '/leads', icon: UserPlus }] : []),
       { label: 'Customers', path: '/customers', icon: Users },
-      { label: 'Follow-ups', path: '/follow-ups', icon: CalendarClock },
+      ...(ENABLE_FOLLOW_UPS ? [{ label: 'Follow-ups', path: '/follow-ups', icon: CalendarClock }] : []),
     ],
   },
   {
@@ -63,7 +64,7 @@ export const navSections: NavSection[] = [
   {
     title: 'Documents',
     items: [
-      { label: 'Document Library', path: '/documents', icon: FileText },
+      ...(ENABLE_DOCUMENT_LIBRARY ? [{ label: 'Document Library', path: '/documents', icon: FileText }] : []),
       ...(ENABLE_PROCESSING_QUEUE ? [{ label: 'Processing Queue', path: '/documents/queue', icon: FileStack }] : []),
     ],
   },
@@ -78,7 +79,7 @@ export const navSections: NavSection[] = [
     title: 'Automation',
     items: [
       { label: 'Workflow Monitor', path: '/workflows', icon: Workflow },
-      { label: 'Checkpoint Inbox', path: '/workflows/checkpoints', icon: ShieldAlert },
+      ...(ENABLE_CHECKPOINT_INBOX ? [{ label: 'Checkpoint Inbox', path: '/workflows/checkpoints', icon: ShieldAlert }] : []),
       { label: 'Automation Queue', path: '/workflows/queue', icon: ListTodo },
       { label: 'Run History', path: '/workflows/history', icon: History },
       { label: 'Outcome Reconciliation', path: '/workflows/reconciliation', icon: RefreshCw },
@@ -104,7 +105,7 @@ export const navSections: NavSection[] = [
   {
     title: 'Administration',
     items: [
-      { label: 'Integrations', path: '/admin/integrations', icon: Plug },
+      ...(ENABLE_INTEGRATIONS ? [{ label: 'Integrations', path: '/admin/integrations', icon: Plug }] : []),
       { label: 'Users & Roles', path: '/admin/users', icon: Users },
       {
         label: 'Employee Management',

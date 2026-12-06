@@ -113,6 +113,25 @@ export const documentIntelService = {
       ENDPOINTS.DOCUMENT_INTEL.UPLOAD, { method: 'POST', body: form, rawBody: true },
     );
   },
+  /** Edit a document: rename and/or set its document type (a new type re-reads it). Needs documents.upload. */
+  update: (docId: number, body: { original_filename?: string; classification?: string }) =>
+    apiClient<{ id: number; original_filename: string; classification?: string | null; status: string }>(
+      `${ENDPOINTS.DOCUMENTS.BASE}/${docId}`, { method: 'PATCH', body: JSON.stringify(body) },
+    ),
+  /** Put a new file in place of this document (old file kept as an earlier version). Needs documents.upload. */
+  replace: (docId: number, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return apiClient<{ id: number; status: string; original_filename: string }>(
+      `${ENDPOINTS.DOCUMENTS.BASE}/${docId}/replace`, { method: 'POST', body: form, rawBody: true },
+    );
+  },
+  /** Permanently delete ONE document of this application (server checks it belongs to it). Needs documents.delete.
+   *  unverified_fields: form fields filled from it - kept, but no longer marked verified. */
+  remove: (docId: number, applicationId: number) =>
+    apiClient<{ deleted_document_id: number; application_id: number | null; unverified_fields: string[] }>(
+      `${ENDPOINTS.DOCUMENTS.BASE}/${docId}`, { method: 'DELETE', params: { application_id: applicationId } },
+    ),
   candidates: (docId: number) => apiClient<ExtractionCandidate[]>(ENDPOINTS.DOCUMENT_INTEL.CANDIDATES(docId)),
   decide: (candidateId: number, decision: 'accept' | 'reject') =>
     apiClient(ENDPOINTS.DOCUMENT_INTEL.DECIDE(candidateId, decision), { method: 'POST' }),

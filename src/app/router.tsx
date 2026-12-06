@@ -8,6 +8,11 @@ import {
   ENABLE_FIELD_MAPPING,
   ENABLE_PROCESSING_QUEUE,
   ENABLE_REPORTS,
+  ENABLE_LEADS,
+  ENABLE_FOLLOW_UPS,
+  ENABLE_DOCUMENT_LIBRARY,
+  ENABLE_CHECKPOINT_INBOX,
+  ENABLE_INTEGRATIONS,
 } from '@/config/features';
 
 import { useAuthContext } from '@/context/AuthContext';
@@ -29,7 +34,8 @@ import {
   CreateApplication,
   ApplicationWorkspace,
   RequirementsWizard,
-  RequirementFormAutoFillReview,
+  AutoFillReviewPage,
+  DocumentExtractionRunPage,
   MissingInformationWorkspace,
   ValidationPage,
 } from '@/modules/applications';
@@ -96,7 +102,7 @@ import { NotFound } from '@/modules/system';
 import {
   PublicLayout,
   PublicRequirements,
-  PublicDocuments,
+  PublicDocumentsUpload,
   PublicConfirm,
   PublicPayment,
   PublicTracking,
@@ -115,7 +121,7 @@ const authRoutes = (
 const publicRoutes = (
   <Routes>
     <Route path="/public/requirements/:token" element={<PublicRequirements />} />
-    <Route path="/public/requirements/:token/documents" element={<PublicDocuments />} />
+    <Route path="/public/requirements/:token/documents" element={<PublicDocumentsUpload />} />
     <Route path="/public/requirements/:token/confirm" element={<PublicConfirm />} />
     <Route path="/public/payment/:token" element={<PublicPayment />} />
     <Route path="/public/application/:token/status" element={<PublicTracking />} />
@@ -172,19 +178,20 @@ export function AppRouter({
         )}
 
         {/* CRM */}
-        <Route path="/leads" element={<LeadsPage />} />
+        <Route path="/leads" element={ENABLE_LEADS ? <LeadsPage /> : <Navigate to="/dashboard" replace />} />
         <Route path="/leads/new" element={<CreateLead />} />
         <Route path="/leads/:leadId" element={<LeadDetails />} />
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/customers/:customerId" element={<CustomerProfile />} />
-        <Route path="/follow-ups" element={<FollowUps />} />
+        <Route path="/follow-ups" element={ENABLE_FOLLOW_UPS ? <FollowUps /> : <Navigate to="/dashboard" replace />} />
 
         {/* Applications */}
         <Route path="/applications" element={<ApplicationsPage />} />
         <Route path="/applications/new" element={<CreateApplication />} />
         <Route path="/applications/:applicationId" element={<ApplicationWorkspace />} />
         <Route path="/applications/:applicationId/requirements" element={<RequirementsWizard />} />
-        <Route path="/applications/:applicationId/auto-fill-review" element={<RequirementFormAutoFillReview />} />
+        <Route path="/applications/:applicationId/auto-fill-review" element={<AutoFillReviewPage />} />
+        <Route path="/applications/:applicationId/document-extraction" element={<DocumentExtractionRunPage />} />
         <Route path="/applications/:applicationId/missing-info" element={<MissingInformationWorkspace />} />
         <Route path="/applications/:applicationId/validation" element={<ValidationPage />} />
         <Route path="/applications/:applicationId/intelligence/:docId" element={<DocumentIntelligenceWorkspace />} />
@@ -206,7 +213,7 @@ export function AppRouter({
         )}
 
         {/* Documents */}
-        <Route path="/documents" element={<DocumentsPage />} />
+        <Route path="/documents" element={ENABLE_DOCUMENT_LIBRARY ? <DocumentsPage /> : <Navigate to="/dashboard" replace />} />
 
         {ENABLE_PROCESSING_QUEUE ? (
           <Route path="/documents/queue" element={<DocumentProcessingQueue />} />
@@ -220,7 +227,7 @@ export function AppRouter({
         {/* Workflows */}
         <Route path="/workflows" element={<WorkflowMonitor />} />
         <Route path="/workflows/runs/:runId" element={<WorkflowRunDetails />} />
-        <Route path="/workflows/checkpoints" element={<HumanCheckpoints />} />
+        <Route path="/workflows/checkpoints" element={ENABLE_CHECKPOINT_INBOX ? <HumanCheckpoints /> : <Navigate to="/dashboard" replace />} />
         <Route path="/workflows/reconciliation" element={<FailureReconciliation />} />
         <Route path="/workflows/history" element={<RunHistory />} />
         <Route path="/workflows/recovery" element={<AutomationRecoveryPanel />} />
@@ -274,7 +281,7 @@ export function AppRouter({
         <Route
           path="/admin/integrations"
           element={
-            isAdmin ? <IntegrationsPage /> : <Navigate to="/dashboard" replace />
+            ENABLE_INTEGRATIONS && isAdmin ? <IntegrationsPage /> : <Navigate to="/dashboard" replace />
           }
         />
 

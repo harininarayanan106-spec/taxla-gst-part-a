@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock, ShieldCheck } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock, ShieldCheck, UploadCloud } from 'lucide-react';
 import { Button, Card, ProgressBar } from '../../../components/ui';
 import {
   wizardSteps,
@@ -151,6 +151,10 @@ export function PublicRequirements() {
           <div style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
             <ShieldCheck size={14} /> Your Aadhaar, PAN and bank details are encrypted. Saved numbers are shown partly hidden.
           </div>
+          <Link to={`/public/requirements/${encodeURIComponent(token ?? '')}/documents`}
+            style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--orange-deep)', fontWeight: 500 }}>
+            <UploadCloud size={14} /> Upload your documents (Aadhaar, PAN, bank proof, GST…) to save typing
+          </Link>
           {data.submitted_at && (
             <div style={{ fontSize: 12, padding: '8px 10px', borderRadius: 6, background: 'var(--success-bg)', color: 'var(--success)' }}>
               You submitted on {fmt(data.submitted_at)}. You can still edit and submit again until {fmt(data.expires_at)}.

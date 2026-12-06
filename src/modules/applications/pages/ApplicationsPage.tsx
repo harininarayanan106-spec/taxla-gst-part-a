@@ -1,9 +1,12 @@
 
 import { useState, useEffect } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
-import { Plus, Search, Smartphone, SlidersHorizontal, FolderKanban } from 'lucide-react';
+import { Plus, Search, Smartphone, SlidersHorizontal, FolderKanban, Trash2 } from 'lucide-react';
 import { LinkButton, Card, PageHeader, Badge, Avatar, TableContainer, Button } from '../../../components/ui';
 import { applications, getCustomer, getEmployee, stageLabels, syncDatabaseState, type AppStage } from '../../../data/mockData';
+import { Can } from '../../../components/auth/Can';
+import { PERMS } from '../../../services/api/permissions';
+import { DeleteApplicationModal, type DeletableApplication } from '../components/DeleteApplicationModal';
 
 const stageBadgeMap: Record<AppStage, 'orange' | 'warning' | 'error' | 'info' | 'success' | 'neutral'> = {
   draft: 'neutral',
@@ -40,6 +43,7 @@ export function ApplicationsPage() {
   const [methodFilter, setMethodFilter] = useState('all');
   const [showExtendedColumns, setShowExtendedColumns] = useState(true);
   const [, setRefreshKey] = useState(0);
+  const [toDelete, setToDelete] = useState<DeletableApplication | null>(null);
 
   useEffect(() => {
     syncDatabaseState();
@@ -268,6 +272,20 @@ export function ApplicationsPage() {
                       >
                         Workspace →
                       </Link>
+                      <Can permission={PERMS.APPLICATIONS_CANCEL}>
+                        <button
+                          type="button"
+                          className="udy-delete"
+                          title="Delete Application"
+                          aria-label={`Delete Application ${app.ref}`}
+                          onClick={e => {
+                            e.stopPropagation();
+                            setToDelete({ id: app.id, application_number: app.ref, name: cust.name || cust.business });
+                          }}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </Can>
                     </td>
                   </tr>
                 );
@@ -276,6 +294,19 @@ export function ApplicationsPage() {
           </tbody>
         </table>
       </TableContainer>
+
+      <DeleteApplicationModal
+        app={toDelete}
+        onClose={() => setToDelete(null)}
+        onDeleted={id => {
+          setToDelete(null);
+          // The server confirmed: drop the row now (summary cards, filters and counts recompute), then reload.
+          const i = applications.findIndex(a => a.id === id);
+          if (i >= 0) applications.splice(i, 1);
+          setRefreshKey(k => k + 1);
+          void syncDatabaseState(); // reload the list from the server (also refreshes the summary cards)
+        }}
+      />
     </div>
   );
 }

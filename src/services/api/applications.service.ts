@@ -57,6 +57,13 @@ export const applicationsApi = {
   },
 
   /** Permanently delete an application and all its data. Cannot be undone. */
+  /** Same rules the server applies on DELETE: may this application be deleted now, and if not, why. */
+  async deletionCheck(id: number): Promise<{
+    application_id: number; can_delete: boolean; reasons: string[];
+    payment_status?: string; payments_retained?: boolean;
+  }> {
+    return apiClient(`${ENDPOINTS.APPLICATIONS.BY_ID(id)}/deletion-check`);
+  },
   async deleteApplication(id: number): Promise<void> {
     await apiClient<void>(ENDPOINTS.APPLICATIONS.BY_ID(id), { method: 'DELETE' });
   },

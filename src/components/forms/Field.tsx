@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { useFieldSource } from './FieldSourceContext';
 
 export interface FieldProps {
   label: string;
@@ -23,6 +24,7 @@ export function Field({
   error,
 }: FieldProps) {
   const ctx = useContext(FieldIssuesContext);
+  const source = useFieldSource(label);
   const shownError = error ?? ctx.issues[label];
   const isFocus = !!ctx.focus && ctx.focus === label;
   const ref = useRef<HTMLDivElement>(null);
@@ -38,6 +40,12 @@ export function Field({
     <div ref={ref} className={shownError ? `field-has-error ${isFocus ? 'is-focus' : ''}` : undefined}>
       <label style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 6, fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>
         {label}{required && <span style={{ color: 'var(--error)' }}>*</span>}
+        {source.info && (
+          <button type="button" className={`dx-src ${source.info.attention ? 'is-attention' : ''}`} title={source.info.title}
+            onClick={() => source.open?.(label)}>
+            {source.info.text}
+          </button>
+        )}
       </label>
       {children}
       {helper && !shownError && <div style={{ marginTop: 4, fontSize: 12, color: 'var(--text-muted)' }}>{helper}</div>}

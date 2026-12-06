@@ -138,6 +138,17 @@ export const ENDPOINTS = {
     DECIDE: (candidateId: number, decision: 'accept' | 'reject') => `/documents/candidates/${candidateId}/${decision}`,
   },
 
+  AUTOFILL: {
+    VIEW: (appId: number) => `/applications/${appId}/autofill`,
+    ACCEPT_HIGH: (appId: number) => `/applications/${appId}/autofill/accept-high`,
+    APPLY_TO_FORM: (appId: number) => `/applications/${appId}/autofill/apply-to-form`,
+    APPLY: (candidateId: number) => `/autofill/candidates/${candidateId}/apply`,
+    REJECT: (candidateId: number) => `/autofill/candidates/${candidateId}/reject`,
+    SOURCES: (appId: number) => `/applications/${appId}/requirements/sources`,
+    EXTRACTION: (docId: number) => `/documents/${docId}/extraction`,
+    PAGE: (docId: number, page: number) => `/documents/${docId}/pages/${page}`,
+  },
+
   PAYMENTS: {
     LIST: (appId: number) => `/applications/${appId}/payments`,
     ORDER: (appId: number) => `/applications/${appId}/payments/order`,

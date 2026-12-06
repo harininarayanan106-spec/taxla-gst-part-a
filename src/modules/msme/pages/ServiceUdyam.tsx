@@ -3,15 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2, Clock, AlertCircle, PauseCircle, Plus, ArrowRight, Search,
-  ClipboardEdit, Wallet, Bot, Award, Layers, Trash2, AlertTriangle,
+  ClipboardEdit, Wallet, Bot, Award, Layers, Trash2,
 } from 'lucide-react';
-import { Modal } from '@/components/feedback/Modal';
 import { Can } from '@/components/auth/Can';
 import { PERMS } from '@/services/api/permissions';
 import { PageHeader, Button } from '@/components';
 import { useMsmeSummary } from '../services/msme.service';
 import { ClassificationCalculator } from '../components/ClassificationCalculator';
 import { applicationsApi, type BackendApplication } from '@/services/api/applications.service';
+import { DeleteApplicationModal } from '@/modules/applications/components/DeleteApplicationModal';
 
 // ------------------------------------------------------------------ plain-language model of a Udyam case
 
@@ -247,7 +247,11 @@ export function ServiceUdyam() {
       </section>
 
       <DeleteApplicationModal
-        app={toDelete}
+        app={toDelete ? {
+          id: toDelete.id,
+          application_number: toDelete.application_number,
+          name: toDelete.customer_business || toDelete.customer_name || `Customer #${toDelete.customer_id}`,
+        } : null}
         onClose={() => setToDelete(null)}
         onDeleted={() => {
           setToDelete(null);
@@ -255,71 +259,5 @@ export function ServiceUdyam() {
         }}
       />
     </div>
-  );
-}
-
-/** Confirm pop-up for permanently deleting an application. */
-function DeleteApplicationModal({ app, onClose, onDeleted }: {
-  app: BackendApplication | null;
-  onClose: () => void;
-  onDeleted: () => void;
-}) {
-  const [typed, setTyped] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  if (!app) return null;
-
-  const name = app.customer_business || app.customer_name || `Customer #${app.customer_id}`;
-  const matches = typed.trim().toUpperCase() === app.application_number.toUpperCase();
-  const close = () => { setTyped(''); setErr(null); onClose(); };
-
-  const confirm = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
-      await applicationsApi.deleteApplication(app.id);
-      setTyped('');
-      onDeleted();
-    } catch (e: any) {
-      setErr(e?.message || 'Could not delete. Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal
-      open
-      onClose={close}
-      title="Delete application?"
-      width={480}
-      footer={
-        <>
-          <Button variant="ghost" onClick={close} disabled={busy}>Cancel</Button>
-          <Button variant="danger" icon={<Trash2 size={14} />} disabled={!matches || busy} onClick={confirm}>
-            {busy ? 'Deleting…' : 'Delete forever'}
-          </Button>
-        </>
-      }
-    >
-      <div className="udy-del">
-        <div className="udy-del-app">
-          <strong>{name}</strong>
-          <span>{app.application_number}</span>
-        </div>
-        <div className="udy-del-warn">
-          <AlertTriangle size={16} />
-          <span>
-            This removes the application, its form data, documents, approvals and filing history.
-            <strong> It cannot be undone.</strong>
-          </span>
-        </div>
-        <label className="udy-del-label">
-          Type <strong>{app.application_number}</strong> to confirm
-          <input className="input" value={typed} onChange={e => setTyped(e.target.value)} placeholder={app.application_number} autoFocus />
-        </label>
-        {err && <div className="udy-del-err">{err}</div>}
-      </div>
-    </Modal>
   );
 }
