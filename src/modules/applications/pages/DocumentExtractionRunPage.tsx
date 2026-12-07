@@ -20,7 +20,7 @@ interface Row { doc: DocRow; state: DocState; docType: string | null; conf: numb
 type Phase = 'idle' | 'starting' | 'reading' | 'filling' | 'done' | 'error';
 
 const POLL_MS = 2500;
-const DOC_TIMEOUT_MS = 3 * 60 * 1000;
+const DOC_TIMEOUT_MS = 7 * 60 * 1000; // the engine reads 2 documents at a time; the rest wait in line
 const STATE_UI: Record<DocState, { label: string; variant: 'success' | 'warning' | 'error' | 'info' | 'neutral' }> = {
   waiting: { label: 'Waiting', variant: 'neutral' },
   reading: { label: 'Reading…', variant: 'info' },
@@ -101,9 +101,10 @@ export function DocumentExtractionRunPage() {
       const prev = await Promise.all(docs.map(d => autofillService.extraction(d.id).then(x => x.run?.id ?? null).catch(() => null)));
       await Promise.all(docs.map(async (d, i) => {
         try {
-          await documentIntelService.reExtract(d.id);
+          const res = await documentIntelService.reExtract(d.id) as { already_running?: boolean };
           patch(d.id, { state: 'reading' });
-          await waitFor(d, prev[i]);
+          // Already being read: wait for THAT run instead of a new one.
+          await waitFor(d, res?.already_running ? null : prev[i]);
         } catch (e: any) {
           patch(d.id, { state: 'failed', error: e?.message || 'Could not start reading' });
         }
