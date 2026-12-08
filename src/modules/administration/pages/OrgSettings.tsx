@@ -1,18 +1,12 @@
 import { useState } from 'react';
 import { Card, PageHeader, Button, Field, Badge } from '../../../components/ui';
 import { BrandLogo, LOGO_SQUARE, LOGO_HORIZONTAL } from '../../../components/BrandLogo';
-import { ShieldCheck, CheckCircle2, Download } from 'lucide-react';
+import { ShieldCheck, Download } from 'lucide-react';
 
 export function OrgSettings() {
   const [name, setName] = useState('AINCURU LLP');
   const [email, setEmail] = useState('ops@aincuru.in');
   const [tz, setTz] = useState('Asia/Kolkata');
-  const [saved, setSaved] = useState(false);
-
-  const handleSave = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
 
   return (
     <div>
@@ -54,13 +48,16 @@ export function OrgSettings() {
             </Field>
           </div>
           <div style={{ marginTop: 24, display: 'flex', justifyContent: 'flex-end', gap: 10, alignItems: 'center' }}>
-            {saved && (
-              <span style={{ fontSize: 12, color: 'var(--success)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                <CheckCircle2 size={14} /> Saved successfully
-              </span>
-            )}
-            <Button variant="primary" onClick={handleSave}>
-              Save Changes
+            {/* Saving is not wired to the backend yet: no organisation update API exists. */}
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              Saving organisation settings is coming soon.
+            </span>
+            <Button
+              variant="primary"
+              disabled
+              title="Saving organisation settings is not available yet"
+            >
+              Save Changes (Coming soon)
             </Button>
           </div>
         </Card>

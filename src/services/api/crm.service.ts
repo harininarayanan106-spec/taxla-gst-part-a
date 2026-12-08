@@ -2,8 +2,9 @@
 import apiClient from './api-client';
 import { ENDPOINTS } from './endpoints';
 
+// Backend primary keys are UUIDs, serialized as strings.
 export interface BackendCustomer {
-  id: number;
+  id: string;
   display_name: string;
   legal_name?: string | null;
   customer_type: string;
@@ -25,7 +26,7 @@ export interface BackendCustomerCreate {
 }
 
 export interface BackendLead {
-  id: number;
+  id: string;
   name: string;
   phone: string;
   email?: string | null;

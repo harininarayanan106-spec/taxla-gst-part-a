@@ -19,7 +19,8 @@ export function TaskTable({
   groups: GroupRecord[];
   groupId?: number;
   isAdmin: boolean;
-  currentUserId?: number;
+  // Auth user IDs are UUID strings; compared by string value since task IDs may be numeric.
+  currentUserId?: string;
   loading?: boolean;
   onEdit?: (task: TaskRecord) => void;
   onDelete?: (task: TaskRecord) => void;
@@ -33,7 +34,7 @@ export function TaskTable({
           <tbody>
             {loading ? <tr><td colSpan={groupId ? 7 : 8} style={cellCenter}>Loading tasks…</td></tr> : !tasks.length ? <tr><td colSpan={groupId ? 7 : 8} style={cellCenter}><strong>No tasks found</strong><div style={{ fontSize: 13, marginTop: 4 }}>Tasks visible to you will appear here.</div></td></tr> : tasks.map(task => {
               const group = groups.find(item => item.id === task.group_id);
-              const canChangeStatus = !isAdmin && task.assigned_to === currentUserId;
+              const canChangeStatus = !isAdmin && task.assigned_to != null && String(task.assigned_to) === currentUserId;
               return <tr key={`${task.group_id}-${task.id}`}>
                 {!groupId && <td>{group ? <Link to={`/team/groups/${group.id}`} style={{ color: 'var(--text-primary)' }}>{group.name}</Link> : `Group ${task.group_id}`}</td>}
                 <td style={{ fontWeight: 600 }}><Link to={`/team/groups/${task.group_id}/tasks/${task.id}`} style={{ color: 'var(--text-primary)', textDecoration: 'none' }}>{task.title}</Link>{task.description && <div style={{ color: 'var(--text-secondary)', fontSize: 12, marginTop: 3 }}>{task.description}</div>}</td>
