@@ -533,17 +533,15 @@ export async function syncDatabaseState(): Promise<void> {
       employeeService.getEmployees({ limit: 100 }),
     ]);
 
+    customers.length = 0;
     if (dbCustomers.status === 'fulfilled') {
-      customers.length = 0;
-
       dbCustomers.value.forEach((customer) => {
         customers.push(mapBackendCustomer(customer));
       });
     }
 
+    leads.length = 0;
     if (dbLeads.status === 'fulfilled') {
-      leads.length = 0;
-
       dbLeads.value.forEach((lead) => {
         leads.push(mapBackendLead(lead));
       });

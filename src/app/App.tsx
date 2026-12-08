@@ -13,6 +13,9 @@ import { syncDatabaseState } from '@/data/mockData';
 
 function AuthenticatedLayout({ children }: { children: ReactNode }) {
   const { collapsed, toggle } = useAppShell();
+  useEffect(() => {
+    syncDatabaseState();
+  }, []);
 
   return (
     <div className="app-layout">
@@ -27,10 +30,6 @@ function AuthenticatedLayout({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
-  useEffect(() => {
-    syncDatabaseState();
-  }, []);
-
   return (
     <BrowserRouter>
       <AuthProvider>
