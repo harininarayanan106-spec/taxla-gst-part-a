@@ -14,17 +14,18 @@ import {
   getDocumentsByApp, getValidationChecks, getActivityByApp, getSnapshotsByApp,
   payments, workflowRuns,
 } from '../../../data/mockData';
+import { RecordFallback } from '../../../components/feedback/RecordFallback';
+import { useDatabaseSync } from '../../../hooks/useDatabaseSync';
 
 export function ApplicationWorkspace() {
   const { applicationId } = useParams();
   const navigate = useNavigate();
   const [tab, setTab] = useState('overview');
 
-  const numericApplicationId = applicationId ? Number(applicationId) : NaN;
-  const app =
-    Number.isInteger(numericApplicationId) && numericApplicationId > 0
-      ? getApplication(numericApplicationId)
-      : undefined;
+  // Re-render when data loads, so a full page reload doesn't show "not found" too early.
+  const { sync, retry } = useDatabaseSync();
+  // Application IDs are backend UUIDs; use the route param as-is.
+  const app = applicationId ? getApplication(applicationId) : undefined;
 
   if (!app) {
     return (
@@ -33,11 +34,19 @@ export function ApplicationWorkspace() {
           breadcrumbs={[{ label: 'Applications', to: '/applications' }, { label: 'Workspace' }]}
           title="Application Workspace"
         />
-        <EmptyState
-          icon={<FileText size={48} />}
-          title="Application Not Found"
-          description="The requested statutory application could not be found or has not been created yet."
-          action={<Button variant="primary" onClick={() => navigate('/applications')}>Back to Applications</Button>}
+        <RecordFallback
+          loaded={sync !== null}
+          error={sync?.applicationsError}
+          noun="application"
+          onRetry={retry}
+          notFound={
+            <EmptyState
+              icon={<FileText size={48} />}
+              title="Application Not Found"
+              description="The requested statutory application could not be found or has not been created yet."
+              action={<Button variant="primary" onClick={() => navigate('/applications')}>Back to Applications</Button>}
+            />
+          }
         />
       </div>
     );
@@ -109,10 +118,7 @@ export function ApplicationWorkspace() {
               variant="primary"
               size="sm"
               icon={<ArrowRight size={16} />}
-              onClick={() => {
-                if (app.id === 3) navigate(`/applications/${app.id}/auto-fill-review`);
-                else navigate(`/applications/${app.id}/requirements`);
-              }}
+              onClick={() => navigate(`/applications/${app.id}/requirements`)}
             >
               {actionForStage(app.stage)}
             </Button>

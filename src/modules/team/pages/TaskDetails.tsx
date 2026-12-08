@@ -66,7 +66,7 @@ export function TaskDetails() {
   if (loading) return <div role="status" style={{ padding: 32 }}>Loading task…</div>;
   if (error && !task) return <div><div role="alert" style={errorStyle}>{error}</div><Button variant="secondary" onClick={() => void load()} icon={<RefreshCw size={14} />}>Retry</Button><Button variant="ghost" onClick={() => navigate('/team/tasks')}>Back to Tasks</Button></div>;
   if (!task || !group) return <div role="alert" style={errorStyle}>This task is not available.</div>;
-  const canUpdateStatus = isAdmin || task.assigned_to === user?.id;
+  const canUpdateStatus = isAdmin || (task.assigned_to != null && String(task.assigned_to) === user?.id);
 
   return (
     <div>

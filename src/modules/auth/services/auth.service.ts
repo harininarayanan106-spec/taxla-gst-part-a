@@ -10,21 +10,23 @@ import type {
 } from '../types/auth.types';
 import { AUTH_STORAGE_KEYS } from '../constants/auth.constants';
 
+// Backend IDs are UUIDs, serialized as strings.
 interface BackendRole {
-  id: number;
+  id: string;
   name: string;
   code: string;
   description?: string | null;
 }
 
 interface BackendAuthUser {
-  id: number;
+  id: string;
   email: string;
   name: string;
   phone: string | null;
   is_active: boolean;
-  role_id: number;
+  role_id: string | null;
   role: BackendRole | string | null;
+  organization_id?: string | null;
 }
 
 interface BackendLoginResponse {
@@ -43,6 +45,8 @@ const ROLE_CODE_TO_LABEL: Record<string, UserRole> = {
   associate: 'Associate',
   ops_lead: 'Operational Lead',
   review_officer: 'Reviewer',
+  // The frontend has no separate Senior Associate role; it gets Associate access.
+  senior_associate: 'Associate',
 };
 
 function normalizeRole(role: BackendAuthUser['role']): UserRole | null {
@@ -65,16 +69,17 @@ function isBackendAuthUser(
 ): user is BackendAuthUser {
   return Boolean(
     user &&
-      typeof user.id === 'number' &&
+      typeof user.id === 'string' &&
       typeof user.email === 'string' &&
       typeof user.name === 'string' &&
-      (user.phone === null || typeof user.phone === 'string') &&
+      (user.phone === null || user.phone === undefined || typeof user.phone === 'string') &&
       typeof user.is_active === 'boolean' &&
-      typeof user.role_id === 'number' &&
+      (user.role_id === null || user.role_id === undefined || typeof user.role_id === 'string') &&
       (user.role === null ||
+        user.role === undefined ||
         typeof user.role === 'string' ||
         (typeof user.role === 'object' &&
-          typeof user.role.id === 'number' &&
+          typeof user.role.id === 'string' &&
           typeof user.role.code === 'string' &&
           typeof user.role.name === 'string')),
   );
@@ -83,7 +88,7 @@ function isBackendAuthUser(
 function toFrontendUser(user: BackendAuthUser): User {
   const role = normalizeRole(user.role);
   if (!role) {
-    throw new Error('Unsupported user role received from server');
+    throw new Error('Your account has no supported role assigned. Contact your administrator.');
   }
 
   return {
@@ -91,7 +96,7 @@ function toFrontendUser(user: BackendAuthUser): User {
     email: user.email,
     fullName: user.name,
     role,
-    tenantId: 0,
+    tenantId: user.organization_id ?? '',
   };
 }
 
@@ -218,7 +223,7 @@ export const authService = {
 
       if (
         !user ||
-        typeof user.id !== 'number' ||
+        typeof user.id !== 'string' ||
         typeof user.email !== 'string' ||
         typeof user.fullName !== 'string' ||
         !isValidRole(user.role)

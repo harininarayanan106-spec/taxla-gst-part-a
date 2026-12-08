@@ -1,8 +1,8 @@
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Plus, Search, Smartphone, SlidersHorizontal, FolderKanban } from 'lucide-react';
-import { LinkButton, Card, PageHeader, Badge, Avatar, TableContainer, Button } from '../../../components/ui';
+import { Plus, Search, Smartphone, SlidersHorizontal, FolderKanban, RefreshCw } from 'lucide-react';
+import { LinkButton, Card, PageHeader, Badge, Avatar, TableContainer, Button, InlineAlert } from '../../../components/ui';
 import { applications, getCustomer, getEmployee, stageLabels, syncDatabaseState, type AppStage } from '../../../data/mockData';
 
 const stageBadgeMap: Record<AppStage, 'orange' | 'warning' | 'error' | 'info' | 'success' | 'neutral'> = {
@@ -38,13 +38,33 @@ export function ApplicationsPage() {
   const [methodFilter, setMethodFilter] = useState('all');
   const [showExtendedColumns, setShowExtendedColumns] = useState(true);
   const [, setRefreshKey] = useState(0);
+  const [loadStatus, setLoadStatus] = useState<'loading' | 'error' | 'ready'>('loading');
+
+  const loadApplications = useCallback(async () => {
+    setLoadStatus('loading');
+    const { applicationsError } = await syncDatabaseState();
+    if (applicationsError) {
+      console.error('Failed to load applications:', applicationsError);
+    }
+    return applicationsError ? 'error' : 'ready';
+  }, []);
 
   useEffect(() => {
-    syncDatabaseState();
+    let cancelled = false;
+    loadApplications().then(status => {
+      if (!cancelled) setLoadStatus(status);
+    });
     const handleUpdate = () => setRefreshKey(k => k + 1);
     window.addEventListener('taxla-data-updated', handleUpdate);
-    return () => window.removeEventListener('taxla-data-updated', handleUpdate);
-  }, []);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('taxla-data-updated', handleUpdate);
+    };
+  }, [loadApplications]);
+
+  const handleRetry = async () => {
+    setLoadStatus(await loadApplications());
+  };
 
   const filtered = applications.filter(a => {
     const cust = getCustomer(a.customerId);
@@ -89,6 +109,22 @@ export function ApplicationsPage() {
         }
       />
 
+      {loadStatus === 'error' ? (
+        <InlineAlert
+          action={
+            <Button variant="secondary" size="sm" icon={<RefreshCw size={14} />} onClick={handleRetry}>
+              Retry
+            </Button>
+          }
+        >
+          Couldn't load applications. Check your connection and try again.
+        </InlineAlert>
+      ) : loadStatus === 'loading' && applications.length === 0 ? (
+        <div role="status" style={{ textAlign: 'center', padding: '48px 16px', color: 'var(--text-muted)', fontSize: 14 }}>
+          Loading applications…
+        </div>
+      ) : (
+      <>
       {/* Dynamic summary cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 20 }}>
         <SummaryCard label="Active Applications" value={String(activeAppsCount)} variant="info" />
@@ -274,6 +310,8 @@ export function ApplicationsPage() {
           </tbody>
         </table>
       </TableContainer>
+      </>
+      )}
     </div>
   );
 }

@@ -32,6 +32,8 @@ import {
   getEmployee,
 } from '@/data/mockData';
 import { FieldSourceComparisonDrawer } from './FieldSourceComparisonDrawer';
+import { RecordFallback } from '../../../components/feedback/RecordFallback';
+import { useDatabaseSync } from '../../../hooks/useDatabaseSync';
 
 export function RequirementFormAutoFillReview() {
   const { applicationId } = useParams();
@@ -45,14 +47,10 @@ export function RequirementFormAutoFillReview() {
   const [filterMode, setFilterMode] =
     useState<'all' | 'needs_review' | 'conflict' | 'missing'>('all');
 
-  // React Router params are strings. Convert the application ID to a number.
-  const numericApplicationId =
-    applicationId !== undefined ? Number(applicationId) : NaN;
-
-  const app =
-    Number.isInteger(numericApplicationId) && numericApplicationId > 0
-      ? getApplication(numericApplicationId)
-      : undefined;
+  // Re-render when data loads, so a full page reload doesn't show "not found" too early.
+  const { sync, retry } = useDatabaseSync();
+  // Application IDs are backend UUIDs; use the route param as-is.
+  const app = applicationId ? getApplication(applicationId) : undefined;
 
   if (!app) {
     return (
@@ -65,17 +63,25 @@ export function RequirementFormAutoFillReview() {
           title="Auto-Fill Review"
         />
 
-        <EmptyState
-          icon={<FileText size={48} />}
-          title="Application Not Found"
-          description="The requested application could not be found."
-          action={
-            <Button
-              variant="primary"
-              onClick={() => navigate('/applications')}
-            >
-              Back to Applications
-            </Button>
+        <RecordFallback
+          loaded={sync !== null}
+          error={sync?.applicationsError}
+          noun="application"
+          onRetry={retry}
+          notFound={
+            <EmptyState
+              icon={<FileText size={48} />}
+              title="Application Not Found"
+              description="The requested application could not be found."
+              action={
+                <Button
+                  variant="primary"
+                  onClick={() => navigate('/applications')}
+                >
+                  Back to Applications
+                </Button>
+              }
+            />
           }
         />
       </div>
