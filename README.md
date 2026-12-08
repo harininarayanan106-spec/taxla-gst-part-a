@@ -26,7 +26,7 @@ src/
 ├── types/                # Global common types & API contracts
 ├── utils/                # Pure formatters & validators
 ├── constants/            # Statutory validation regex (PAN, GSTIN, Aadhaar)
-├── config/               # Feature flags (features.ts)
+├── configs/               # Feature flags (features.ts)
 └── styles/               # global.css & components.css
 ```
 
