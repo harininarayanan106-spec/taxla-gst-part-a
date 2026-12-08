@@ -14,8 +14,6 @@ import {
   RequestInformationDrawer,
   type MissingIssue,
 } from '@/components/common/RequestInformationDrawer';
-import { RecordFallback } from '../../../components/feedback/RecordFallback';
-import { useDatabaseSync } from '../../../hooks/useDatabaseSync';
 
 export function MissingInformationWorkspace() {
   const { applicationId } = useParams();
@@ -25,10 +23,14 @@ export function MissingInformationWorkspace() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
 
-  // Re-render when data loads, so a full page reload doesn't show "not found" too early.
-  const { sync, retry } = useDatabaseSync();
-  // Application IDs are backend UUIDs; use the route param as-is.
-  const app = applicationId ? getApplication(applicationId) : undefined;
+  // React Router params are strings. Convert to a numeric application ID.
+  const numericApplicationId =
+    applicationId !== undefined ? Number(applicationId) : NaN;
+
+  const app =
+    Number.isInteger(numericApplicationId) && numericApplicationId > 0
+      ? getApplication(numericApplicationId)
+      : undefined;
 
   if (!app) {
     return (
@@ -41,25 +43,17 @@ export function MissingInformationWorkspace() {
           title="Missing Information & Document Request"
         />
 
-        <RecordFallback
-          loaded={sync !== null}
-          error={sync?.applicationsError}
-          noun="application"
-          onRetry={retry}
-          notFound={
-            <EmptyState
-              icon={<FileText size={48} />}
-              title="Application Not Found"
-              description="The requested application could not be found."
-              action={
-                <Button
-                  variant="primary"
-                  onClick={() => navigate('/applications')}
-                >
-                  Back to Applications
-                </Button>
-              }
-            />
+        <EmptyState
+          icon={<FileText size={48} />}
+          title="Application Not Found"
+          description="The requested application could not be found."
+          action={
+            <Button
+              variant="primary"
+              onClick={() => navigate('/applications')}
+            >
+              Back to Applications
+            </Button>
           }
         />
       </div>

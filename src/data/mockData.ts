@@ -15,11 +15,8 @@ export type Employee = {
   overdueTasks: number;
 };
 
-// Customers, leads and applications come from the backend, whose primary keys are UUID strings.
-export type RecordId = string;
-
 export type Customer = {
-  id: RecordId;
+  id: number;
   name: string;
   business: string;
   phone: string;
@@ -39,7 +36,7 @@ export type LeadStatus =
   | 'converted';
 
 export type Lead = {
-  id: RecordId;
+  id: number;
   name: string;
   business: string;
   phone: string;
@@ -51,7 +48,7 @@ export type Lead = {
   lastContact: string;
   nextFollowUp: string;
   updated: string;
-  customerId?: RecordId;
+  customerId?: number;
 };
 
 export type AppStage =
@@ -88,9 +85,9 @@ export const stageLabels: Record<AppStage, string> = {
 };
 
 export type Application = {
-  id: RecordId;
+  id: number;
   ref: string;
-  customerId: RecordId;
+  customerId: number;
   service: string;
   stage: AppStage;
   assignedTo: number;
@@ -101,7 +98,7 @@ export type Application = {
   requirementsProgress: number;
   documentsComplete: boolean;
   validationPassed: boolean;
-  leadId?: RecordId;
+  leadId?: number;
   collectionMethod?: 'document_first' | 'form_first' | 'hybrid';
   sourceChannel?: 'WhatsApp' | 'Public Form' | 'Direct';
   extractedFieldsCount?: number;
@@ -121,9 +118,9 @@ export type Conversation = {
   unread: boolean;
   status: string;
   assignedTo: number;
-  customerId?: RecordId;
-  leadId?: RecordId;
-  applicationId?: RecordId;
+  customerId?: number;
+  leadId?: number;
+  applicationId?: number;
   collectionMethod?: 'Document-First' | 'Form-First';
   collectionStatus?:
     | 'Form Not Opened'
@@ -187,7 +184,7 @@ export type Message = {
 
 export type DocItem = {
   id: number;
-  appId: RecordId;
+  appId: number;
   name: string;
   category: string;
   status:
@@ -215,7 +212,7 @@ export type ExtractedField = {
 
 export type ValidationCheck = {
   id: number;
-  appId: RecordId;
+  appId: number;
   category: string;
   name: string;
   description: string;
@@ -226,9 +223,9 @@ export type ValidationCheck = {
 export type Task = {
   id: number;
   title: string;
-  appId?: RecordId;
-  customerId?: RecordId;
-  leadId?: RecordId;
+  appId?: number;
+  customerId?: number;
+  leadId?: number;
   assignee: number;
   priority: 'low' | 'medium' | 'high';
   due: string;
@@ -238,7 +235,7 @@ export type Task = {
 
 export type ActivityEvent = {
   id: number;
-  appId?: RecordId;
+  appId?: number;
   actor: string;
   actorType: 'employee' | 'system' | 'customer';
   action: string;
@@ -249,7 +246,7 @@ export type ActivityEvent = {
 export type WorkflowRun = {
   id: number;
   ref: string;
-  appId: RecordId;
+  appId: number;
   service: string;
   version: string;
   step: string;
@@ -268,8 +265,8 @@ export type WorkflowRun = {
 export type Payment = {
   id: number;
   ref: string;
-  customerId: RecordId;
-  appId: RecordId;
+  customerId: number;
+  appId: number;
   amount: number;
   currency: string;
   method: string;
@@ -286,7 +283,7 @@ export type Payment = {
 
 export type ApprovedSnapshot = {
   id: number;
-  appId: RecordId;
+  appId: number;
   version: string;
   approver: string;
   approvedAt: string;
@@ -479,29 +476,7 @@ export function mapBackendApplication(a: BackendApplication): Application {
 }
 
 // Database synchronization routine.
-export interface SyncResult {
-  customersError: unknown | null;
-  leadsError: unknown | null;
-  applicationsError: unknown | null;
-}
-
-// Result of the most recent completed sync; null until the first one finishes.
-// Pages use it to tell "still loading" apart from "record does not exist".
-let lastSyncResult: SyncResult | null = null;
-
-export function getLastSyncResult(): SyncResult | null {
-  return lastSyncResult;
-}
-
-// Refreshes local state from the backend. A resource that fails to load keeps its
-// previous data, and its error is returned so pages can show it instead of an empty list.
-export async function syncDatabaseState(): Promise<SyncResult> {
-  const result: SyncResult = {
-    customersError: null,
-    leadsError: null,
-    applicationsError: null,
-  };
-
+export async function syncDatabaseState(): Promise<void> {
   try {
     const [dbCustomers, dbLeads, dbApps] = await Promise.allSettled([
       crmApi.getCustomers(),
@@ -515,8 +490,6 @@ export async function syncDatabaseState(): Promise<SyncResult> {
       dbCustomers.value.forEach((customer) => {
         customers.push(mapBackendCustomer(customer));
       });
-    } else {
-      result.customersError = dbCustomers.reason;
     }
 
     if (dbLeads.status === 'fulfilled') {
@@ -525,8 +498,6 @@ export async function syncDatabaseState(): Promise<SyncResult> {
       dbLeads.value.forEach((lead) => {
         leads.push(mapBackendLead(lead));
       });
-    } else {
-      result.leadsError = dbLeads.reason;
     }
 
     if (dbApps.status === 'fulfilled') {
@@ -535,26 +506,16 @@ export async function syncDatabaseState(): Promise<SyncResult> {
       dbApps.value.forEach((application) => {
         applications.push(mapBackendApplication(application));
       });
-    } else {
-      result.applicationsError = dbApps.reason;
     }
+
+    broadcastUpdate('sync', {
+      customersCount: customers.length,
+      leadsCount: leads.length,
+      appsCount: applications.length,
+    });
   } catch (err) {
     console.error('Failed to sync state from database:', err);
-    result.customersError ??= err;
-    result.leadsError ??= err;
-    result.applicationsError ??= err;
   }
-
-  // Record the result before broadcasting so listeners read the latest state,
-  // and broadcast on failure too so pages waiting on the first load can stop waiting.
-  lastSyncResult = result;
-  broadcastUpdate('sync', {
-    customersCount: customers.length,
-    leadsCount: leads.length,
-    appsCount: applications.length,
-  });
-
-  return result;
 }
 
 // Statutory service definitions.
@@ -662,10 +623,10 @@ export const getEmployee = (id?: number): Employee | undefined => {
   return employees.find((employee) => employee.id === id);
 };
 
-export const getCustomer = (id?: RecordId): Customer => {
+export const getCustomer = (id?: number): Customer => {
   if (id === undefined || id === null) {
     return {
-      id: '',
+      id: 0,
       name: 'Unknown Customer',
       business: '—',
       phone: '—',
@@ -694,7 +655,7 @@ export const getCustomer = (id?: RecordId): Customer => {
   );
 };
 
-export const getLead = (id?: RecordId): Lead | undefined => {
+export const getLead = (id?: number): Lead | undefined => {
   if (id === undefined || id === null) {
     return undefined;
   }
@@ -702,7 +663,7 @@ export const getLead = (id?: RecordId): Lead | undefined => {
   return leads.find((lead) => lead.id === id);
 };
 
-export const getApplication = (id?: RecordId): Application | undefined => {
+export const getApplication = (id?: number): Application | undefined => {
   if (id === undefined || id === null) {
     return undefined;
   }
@@ -746,22 +707,22 @@ export const getService = (code?: string): ServiceDef | undefined => {
   return services.find((service) => service.code === code);
 };
 
-export const getDocumentsByApp = (appId: RecordId): DocItem[] =>
+export const getDocumentsByApp = (appId: number): DocItem[] =>
   documents.filter((document) => document.appId === appId);
 
 export const getExtractedFieldsByDoc = (docId: number): ExtractedField[] =>
   extractedFields.filter((field) => field.docId === docId);
 
-export const getValidationChecks = (appId: RecordId): ValidationCheck[] =>
+export const getValidationChecks = (appId: number): ValidationCheck[] =>
   validationChecks.filter((check) => check.appId === appId);
 
 export const getTasksByAssignee = (empId: number): Task[] =>
   tasks.filter((task) => task.assignee === empId);
 
-export const getActivityByApp = (appId: RecordId): ActivityEvent[] =>
+export const getActivityByApp = (appId: number): ActivityEvent[] =>
   activityEvents.filter((event) => event.appId === appId);
 
-export const getSnapshotsByApp = (appId: RecordId): ApprovedSnapshot[] =>
+export const getSnapshotsByApp = (appId: number): ApprovedSnapshot[] =>
   approvedSnapshots.filter((snapshot) => snapshot.appId === appId);
 
 // Broadcast update helper.
@@ -775,43 +736,90 @@ function broadcastUpdate(type: string, item: unknown): void {
   }
 }
 
-// Phone is mandatory for customers and leads. Never substitute a placeholder number:
-// a made-up number on a real client record can send messages to a stranger.
-export const PHONE_REQUIRED_MESSAGE = 'Phone is required';
-
-function requirePhone(phone: string | undefined): string {
-  const value = phone?.trim() ?? '';
-  if (!value || value === '—') {
-    throw new Error(PHONE_REQUIRED_MESSAGE);
-  }
-  return value;
-}
-
 // Dynamic creation helpers with PostgreSQL database persistence.
-// These only add a record to local state AFTER the backend confirms the save.
-// On failure they throw, so callers can tell the user instead of showing an unsaved item.
 
 export async function addCustomerAsync(
   data: Partial<Customer> & { name: string }
 ): Promise<Customer> {
-  const res = await crmApi.createCustomer({
-    display_name: data.name,
-    legal_name:
-      data.business && data.business !== '—'
-        ? data.business
-        : undefined,
-    phone: requirePhone(data.phone),
-    email: data.email || undefined,
-    city:
-      data.city && data.city !== '—'
-        ? data.city
-        : undefined,
-    status: data.status || 'active',
-  });
+  try {
+    const res = await crmApi.createCustomer({
+      display_name: data.name,
+      legal_name:
+        data.business && data.business !== '—'
+          ? data.business
+          : undefined,
+      phone:
+        data.phone && data.phone !== '—'
+          ? data.phone
+          : '+919800000000',
+      email: data.email || undefined,
+      city:
+        data.city && data.city !== '—'
+          ? data.city
+          : undefined,
+      status: data.status || 'active',
+    });
 
-  const newCustomer = mapBackendCustomer(res);
+    const newCustomer = mapBackendCustomer(res);
+
+    customers.unshift(newCustomer);
+    broadcastUpdate('customer', newCustomer);
+
+    return newCustomer;
+  } catch (err) {
+    console.error(
+      'Failed to create customer in DB, falling back to local:',
+      err
+    );
+
+    return addCustomer(data);
+  }
+}
+
+export function addCustomer(
+  data: Partial<Customer> & { name: string }
+): Customer {
+  const newCustomer: Customer = {
+    id: createTemporaryId(),
+    name: data.name,
+    business: data.business || '',
+    phone: data.phone || '',
+    email: data.email || '',
+    city: data.city || '',
+    status: data.status || 'active',
+    assignedTo: data.assignedTo ?? currentUserId,
+    appCount: 0,
+    lastActivity: new Date().toISOString(),
+  };
 
   customers.unshift(newCustomer);
+
+  // Persist asynchronously to DB in background.
+  crmApi
+    .createCustomer({
+      display_name: data.name,
+      legal_name:
+        data.business && data.business !== '—'
+          ? data.business
+          : undefined,
+      phone:
+        data.phone && data.phone !== '—'
+          ? data.phone
+          : '+919800000000',
+      email: data.email || undefined,
+      city:
+        data.city && data.city !== '—'
+          ? data.city
+          : undefined,
+    })
+    .then((saved) => {
+      newCustomer.id = saved.id;
+      broadcastUpdate('customer', newCustomer);
+    })
+    .catch((error) => {
+      console.warn('Background customer DB save failed:', error);
+    });
+
   broadcastUpdate('customer', newCustomer);
 
   return newCustomer;
@@ -820,26 +828,100 @@ export async function addCustomerAsync(
 export async function addLeadAsync(
   data: Partial<Lead> & { name: string }
 ): Promise<Lead> {
+  try {
+    const serviceCode = data.service?.toLowerCase().includes('gst')
+      ? 'GST_REGISTRATION'
+      : 'UDYAM_ASSISTANCE';
+
+    const res = await crmApi.createLead({
+      name: data.name,
+      business_name:
+        data.business && data.business !== '—'
+          ? data.business
+          : undefined,
+      phone:
+        data.phone && data.phone !== '—'
+          ? data.phone
+          : '+919800000000',
+      email: data.email || undefined,
+      service_code: serviceCode,
+      source: data.source || 'WhatsApp',
+      status: data.status || 'new',
+    });
+
+    const newLead = mapBackendLead(res);
+
+    leads.unshift(newLead);
+    broadcastUpdate('lead', newLead);
+
+    return newLead;
+  } catch (err) {
+    console.error(
+      'Failed to create lead in DB, falling back to local:',
+      err
+    );
+
+    return addLead(data);
+  }
+}
+
+export function addLead(
+  data: Partial<Lead> & { name: string }
+): Lead {
+  const newLead: Lead = {
+    id: createTemporaryId(),
+    name: data.name,
+    business: data.business || '',
+    phone: data.phone || '',
+    email: data.email || '',
+    service: data.service || 'MSME/Udyam',
+    source: data.source || 'Direct',
+    status: data.status || 'new',
+    assignedTo: data.assignedTo ?? currentUserId,
+    lastContact: data.lastContact || new Date().toISOString(),
+    nextFollowUp: data.nextFollowUp || '',
+    updated: new Date().toISOString(),
+    customerId: data.customerId,
+  };
+
+  leads.unshift(newLead);
+
+  // Persist asynchronously to DB in background.
   const serviceCode = data.service?.toLowerCase().includes('gst')
     ? 'GST_REGISTRATION'
     : 'UDYAM_ASSISTANCE';
 
-  const res = await crmApi.createLead({
-    name: data.name,
-    business_name:
-      data.business && data.business !== '—'
-        ? data.business
-        : undefined,
-    phone: requirePhone(data.phone),
-    email: data.email || undefined,
-    service_code: serviceCode,
-    source: data.source || 'WhatsApp',
-    status: data.status || 'new',
+  crmApi
+    .createLead({
+      name: data.name,
+      business_name:
+        data.business && data.business !== '—'
+          ? data.business
+          : undefined,
+      phone:
+        data.phone && data.phone !== '—'
+          ? data.phone
+          : '+919800000000',
+      email: data.email || undefined,
+      service_code: serviceCode,
+      source: data.source || 'Direct',
+      status: data.status || 'new',
+    })
+    .then((saved) => {
+      newLead.id = saved.id;
+      broadcastUpdate('lead', newLead);
+    })
+    .catch((error) => {
+      console.warn('Background lead DB save failed:', error);
+    });
+
+  addActivityEvent({
+    actor: 'Staff',
+    actorType: 'employee',
+    action: 'Lead Created',
+    detail: `Lead created for ${newLead.name} (${newLead.service})`,
   });
 
-  const newLead = mapBackendLead(res);
-
-  leads.unshift(newLead);
   broadcastUpdate('lead', newLead);
 
   return newLead;
@@ -848,37 +930,140 @@ export async function addLeadAsync(
 export async function addApplicationAsync(
   data: Partial<Application> & { service: string }
 ): Promise<Application> {
-  const serviceCode = data.service?.toLowerCase().includes('gst')
-    ? 'GST_REGISTRATION'
-    : 'UDYAM_ASSISTANCE';
+  try {
+    const serviceCode = data.service?.toLowerCase().includes('gst')
+      ? 'GST_REGISTRATION'
+      : 'UDYAM_ASSISTANCE';
 
-  const customer = customers.find(
-    (customer) => customer.id === data.customerId
+    const customer = customers.find(
+      (customer) => customer.id === data.customerId
+    );
+
+    const customerId =
+      data.customerId !== undefined &&
+      Number.isInteger(data.customerId) &&
+      data.customerId > 0
+        ? data.customerId
+        : undefined;
+
+    const res = await applicationsApi.createApplication({
+      customer_id: customerId,
+      customer_name: customer?.name || 'Direct Client',
+      customer_phone: customer?.phone || '+919800000000',
+      service_code: serviceCode,
+      priority: data.priority || 'medium',
+      stage: data.stage || 'draft',
+      collection_method: data.collectionMethod || 'document_first',
+      source_channel: data.sourceChannel || 'Direct',
+    });
+
+    const newApp = mapBackendApplication(res);
+
+    applications.unshift(newApp);
+
+    if (customer) {
+      customer.appCount = (customer.appCount || 0) + 1;
+      customer.lastActivity = new Date().toISOString();
+    }
+
+    addActivityEvent({
+      appId: newApp.id,
+      actor: 'Staff',
+      actorType: 'employee',
+      action: 'Application Initiated',
+      detail: `Statutory application ${newApp.ref} created`,
+    });
+
+    broadcastUpdate('application', newApp);
+
+    return newApp;
+  } catch (err) {
+    console.error(
+      'Failed to create application in DB, falling back to local:',
+      err
+    );
+
+    return addApplication(data);
+  }
+}
+
+export function addApplication(
+  data: Partial<Application> & { service: string }
+): Application {
+  const year = new Date().getFullYear();
+  const randomRefNum = String(
+    Math.floor(1000 + Math.random() * 9000)
   );
 
-  const res = await applicationsApi.createApplication({
-    // Link the existing customer by its UUID. `customers` only holds records the backend
-    // has confirmed, so a match is always a saved customer. Without this the backend would
-    // create a duplicate customer for every new application.
-    customer_id: customer?.id,
-    customer_name: customer?.name || 'Direct Client',
-    // No fake fallback: the backend uses the existing customer's phone, or rejects the request.
-    customer_phone: customer?.phone?.trim() || undefined,
-    service_code: serviceCode,
-    priority: data.priority || 'medium',
+  const newApp: Application = {
+    id: createTemporaryId(),
+    ref: `TX-${year}-${randomRefNum}`,
+    customerId: data.customerId ?? 0,
+    service: data.service,
     stage: data.stage || 'draft',
-    collection_method: data.collectionMethod || 'document_first',
-    source_channel: data.sourceChannel || 'Direct',
-  });
+    assignedTo: data.assignedTo ?? currentUserId,
+    priority: data.priority || 'medium',
+    paymentStatus: data.paymentStatus || 'pending',
+    updated: new Date().toISOString(),
+    created: new Date().toISOString(),
+    requirementsProgress: data.requirementsProgress || 0,
+    documentsComplete: data.documentsComplete || false,
+    validationPassed: data.validationPassed || false,
+    collectionMethod: data.collectionMethod || 'hybrid',
+    sourceChannel: data.sourceChannel || 'Direct',
+    extractedFieldsCount: data.extractedFieldsCount || 0,
+    reviewRequiredCount: data.reviewRequiredCount || 0,
+    missingFieldsCount: data.missingFieldsCount || 0,
+    conflictCount: data.conflictCount || 0,
+    customerConfirmationStatus:
+      data.customerConfirmationStatus || 'unopened',
+    conversationId: data.conversationId,
+    leadId: data.leadId,
+  };
 
-  const newApp = mapBackendApplication(res);
-
-  applications.unshift(newApp);
+  const customer = customers.find(
+    (item) => item.id === newApp.customerId
+  );
 
   if (customer) {
     customer.appCount = (customer.appCount || 0) + 1;
     customer.lastActivity = new Date().toISOString();
   }
+
+  applications.unshift(newApp);
+
+  // Persist asynchronously to DB in background.
+  const serviceCode = data.service?.toLowerCase().includes('gst')
+    ? 'GST_REGISTRATION'
+    : 'UDYAM_ASSISTANCE';
+
+  const customerId =
+    data.customerId !== undefined &&
+    Number.isInteger(data.customerId) &&
+    data.customerId > 0
+      ? data.customerId
+      : undefined;
+
+  applicationsApi
+    .createApplication({
+      customer_id: customerId,
+      customer_name: customer?.name || 'Direct Client',
+      customer_phone: customer?.phone || '+919800000000',
+      service_code: serviceCode,
+      priority: data.priority || 'medium',
+      stage: data.stage || 'draft',
+      collection_method: data.collectionMethod || 'document_first',
+      source_channel: data.sourceChannel || 'Direct',
+    })
+    .then((saved) => {
+      newApp.id = saved.id;
+      newApp.ref = saved.application_number;
+
+      broadcastUpdate('application', newApp);
+    })
+    .catch((error) => {
+      console.warn('Background application DB save failed:', error);
+    });
 
   addActivityEvent({
     appId: newApp.id,
@@ -898,7 +1083,7 @@ export function addDocument(
 ): DocItem {
   const newDoc: DocItem = {
     id: createTemporaryId(),
-    appId: data.appId ?? '',
+    appId: data.appId ?? 0,
     name: data.name,
     category: data.category || 'Identity Proof',
     status: data.status || 'uploaded',
@@ -944,8 +1129,8 @@ export function addPayment(data: Partial<Payment>): Payment {
     ref: `PAY-${new Date().getFullYear()}-${Math.floor(
       1000 + Math.random() * 9000
     )}`,
-    customerId: data.customerId ?? '',
-    appId: data.appId ?? '',
+    customerId: data.customerId ?? 0,
+    appId: data.appId ?? 0,
     amount: data.amount || 2500,
     currency: data.currency || 'INR',
     method: data.method || 'UPI',

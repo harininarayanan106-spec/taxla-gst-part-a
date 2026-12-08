@@ -3,16 +3,15 @@ import { CheckCircle2, AlertCircle, AlertTriangle, RefreshCw, FileCheck } from '
 import { Card, Badge, Button, PageHeader } from '../../../components/ui';
 import { EmptyState } from '../../../components/feedback/EmptyState';
 import { getApplication, getValidationChecks } from '../../../data/mockData';
-import { RecordFallback } from '../../../components/feedback/RecordFallback';
-import { useDatabaseSync } from '../../../hooks/useDatabaseSync';
 
 export function ValidationPage() {
   const { applicationId } = useParams();
   const navigate = useNavigate();
-  // Re-render when data loads, so a full page reload doesn't show "not found" too early.
-  const { sync, retry } = useDatabaseSync();
-  // Application IDs are backend UUIDs; use the route param as-is.
-  const app = applicationId ? getApplication(applicationId) : undefined;
+  const numericApplicationId = applicationId ? Number(applicationId) : NaN;
+  const app =
+    Number.isInteger(numericApplicationId) && numericApplicationId > 0
+      ? getApplication(numericApplicationId)
+      : undefined;
 
   if (!app) {
     return (
@@ -21,19 +20,11 @@ export function ValidationPage() {
           breadcrumbs={[{ label: 'Applications', to: '/applications' }, { label: 'Validation' }]}
           title="Validation Results"
         />
-        <RecordFallback
-          loaded={sync !== null}
-          error={sync?.applicationsError}
-          noun="application"
-          onRetry={retry}
-          notFound={
-            <EmptyState
-              icon={<FileCheck size={48} />}
-              title="Application Not Found"
-              description="The requested statutory application could not be found."
-              action={<Button variant="primary" onClick={() => navigate('/applications')}>Back to Applications</Button>}
-            />
-          }
+        <EmptyState
+          icon={<FileCheck size={48} />}
+          title="Application Not Found"
+          description="The requested statutory application could not be found."
+          action={<Button variant="primary" onClick={() => navigate('/applications')}>Back to Applications</Button>}
         />
       </div>
     );

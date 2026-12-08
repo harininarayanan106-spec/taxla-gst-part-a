@@ -2,8 +2,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Users, X } from 'lucide-react';
-import { PageHeader, Badge, Avatar, TableContainer, Button, Card, Field, InlineAlert, SAVE_FAILED_MESSAGE } from '../../../components/ui';
-import { customers, getEmployee, addCustomerAsync, syncDatabaseState, PHONE_REQUIRED_MESSAGE } from '../../../data/mockData';
+import { PageHeader, Badge, Avatar, TableContainer, Button, Card, Field } from '../../../components/ui';
+import { customers, getEmployee, addCustomerAsync, syncDatabaseState } from '../../../data/mockData';
 
 export function CustomersPage() {
   const navigate = useNavigate();
@@ -11,8 +11,6 @@ export function CustomersPage() {
   const [, setRefreshKey] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [phoneError, setPhoneError] = useState<string | null>(null);
 
   // New customer form state
   const [name, setName] = useState('');
@@ -38,18 +36,13 @@ export function CustomersPage() {
   const handleCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || isSubmitting) return;
-    if (!phone.trim()) {
-      setPhoneError(PHONE_REQUIRED_MESSAGE);
-      return;
-    }
 
     setIsSubmitting(true);
-    setSaveError(null);
     try {
       const newCust = await addCustomerAsync({
         name: name.trim(),
         business: business.trim() || '—',
-        phone: phone.trim(),
+        phone: phone.trim() || '—',
         email: email.trim() || '',
         city: city.trim() || '—',
       });
@@ -64,10 +57,6 @@ export function CustomersPage() {
 
       // Navigate to new customer profile
       navigate(`/customers/${newCust.id}`);
-    } catch (err) {
-      // Keep the modal open with the user's input so they can retry.
-      console.error('Failed to save customer:', err);
-      setSaveError(SAVE_FAILED_MESSAGE);
     } finally {
       setIsSubmitting(false);
     }
@@ -83,7 +72,7 @@ export function CustomersPage() {
           <Button
             variant="primary"
             icon={<Plus size={16} />}
-            onClick={() => { setSaveError(null); setPhoneError(null); setIsModalOpen(true); }}
+            onClick={() => setIsModalOpen(true)}
           >
             New Customer
           </Button>
@@ -129,7 +118,7 @@ export function CustomersPage() {
                     variant="primary"
                     size="sm"
                     icon={<Plus size={14} />}
-                    onClick={() => { setSaveError(null); setPhoneError(null); setIsModalOpen(true); }}
+                    onClick={() => setIsModalOpen(true)}
                   >
                     Add First Customer
                   </Button>
@@ -206,7 +195,6 @@ export function CustomersPage() {
 
               <form onSubmit={handleCreateCustomer}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  {saveError && <InlineAlert>{saveError}</InlineAlert>}
                   <Field label="Customer Full Name" required>
                     <input
                       className="input"
@@ -228,18 +216,13 @@ export function CustomersPage() {
                   </Field>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                    <Field label="Phone Number" required error={phoneError ?? undefined}>
+                    <Field label="Phone Number" required>
                       <input
                         className="input"
-                        type="tel"
                         placeholder="+91 98765 43210"
                         value={phone}
-                        onChange={e => {
-                          setPhone(e.target.value);
-                          if (phoneError) setPhoneError(null);
-                        }}
-                        aria-required="true"
-                        aria-invalid={!!phoneError}
+                        onChange={e => setPhone(e.target.value)}
+                        required
                       />
                     </Field>
                     <Field label="City">
@@ -274,9 +257,9 @@ export function CustomersPage() {
                   <Button
                     type="submit"
                     variant="primary"
-                    disabled={!name.trim() || isSubmitting}
+                    disabled={!name.trim()}
                   >
-                    {isSubmitting ? 'Saving…' : 'Save Customer'}
+                    Save Customer
                   </Button>
                 </div>
               </form>

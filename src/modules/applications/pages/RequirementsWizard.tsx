@@ -16,18 +16,19 @@ import {
   getApplication,
   getCustomer,
 } from '../../../data/mockData';
-import { RecordFallback } from '../../../components/feedback/RecordFallback';
-import { useDatabaseSync } from '../../../hooks/useDatabaseSync';
 
 export function RequirementsWizard() {
   const { applicationId } = useParams();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
 
-  // Re-render when data loads, so a full page reload doesn't show "not found" too early.
-  const { sync, retry } = useDatabaseSync();
-  // Application IDs are backend UUIDs; use the route param as-is.
-  const app = applicationId ? getApplication(applicationId) : undefined;
+  // React Router params are strings, so convert the ID to a number.
+  const numericApplicationId =
+    applicationId !== undefined ? Number(applicationId) : NaN;
+
+  const app = Number.isInteger(numericApplicationId) && numericApplicationId > 0
+    ? getApplication(numericApplicationId)
+    : undefined;
 
   if (!app) {
     return (
@@ -41,25 +42,17 @@ export function RequirementsWizard() {
           </Link>
         </div>
 
-        <RecordFallback
-          loaded={sync !== null}
-          error={sync?.applicationsError}
-          noun="application"
-          onRetry={retry}
-          notFound={
-            <EmptyState
-              icon={<FileText size={48} />}
-              title="Application Not Found"
-              description="The requested statutory application could not be found."
-              action={
-                <Button
-                  variant="primary"
-                  onClick={() => navigate('/applications')}
-                >
-                  Back to Applications
-                </Button>
-              }
-            />
+        <EmptyState
+          icon={<FileText size={48} />}
+          title="Application Not Found"
+          description="The requested statutory application could not be found."
+          action={
+            <Button
+              variant="primary"
+              onClick={() => navigate('/applications')}
+            >
+              Back to Applications
+            </Button>
           }
         />
       </div>
@@ -431,7 +424,7 @@ function AddressForm() {
   );
 }
 
-function BankForm({ appId }: { appId: string }) {
+function BankForm({ appId }: { appId: number }) {
   return (
     <div
       style={{

@@ -90,7 +90,6 @@ import {
 import { NotificationsPage } from '@/modules/notifications';
 import { ProfilePage } from '@/modules/profile';
 import { NotFound } from '@/modules/system';
-import { ADMIN_ROUTES } from '@/constants/routes.constants';
 
 import {
   PublicLayout,
@@ -248,44 +247,44 @@ export function AppRouter({
 
         {/* Admin-only routes */}
         <Route
-          path={ADMIN_ROUTES.USER_REQUESTS}
+          path="/admin/user-requests"
           element={
             isAdmin ? <UserRequests /> : <Navigate to="/dashboard" replace />
           }
         />
 
         <Route
-          path={ADMIN_ROUTES.EMPLOYEE_MANAGEMENT}
+          path="/admin/employee-management"
           element={
             isAdmin ? <EmployeeManagment /> : <Navigate to="/dashboard" replace />
           }
         />
 
         <Route
-          path={ADMIN_ROUTES.INTEGRATIONS}
+          path="/admin/integrations"
           element={
             isAdmin ? <IntegrationsPage /> : <Navigate to="/dashboard" replace />
           }
         />
 
-        <Route path={ADMIN_ROUTES.USERS} element={<UsersRolesPage />} />
+        <Route path="/admin/users" element={<UsersRolesPage />} />
 
         <Route
-          path={ADMIN_ROUTES.SETTINGS}
+          path="/admin/organization"
           element={
             isAdmin ? <OrgSettings /> : <Navigate to="/dashboard" replace />
           }
         />
 
         <Route
-          path={ADMIN_ROUTES.SECURITY}
+          path="/admin/security"
           element={
             isAdmin ? <SecurityPage /> : <Navigate to="/dashboard" replace />
           }
         />
 
         <Route
-          path={ADMIN_ROUTES.AUDIT_LOGS}
+          path="/admin/audit-logs"
           element={
             isAdmin ? <AuditLogs /> : <Navigate to="/dashboard" replace />
           }

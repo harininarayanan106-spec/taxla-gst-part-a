@@ -9,18 +9,14 @@ import { Card, Badge, Button, Avatar, PageHeader } from '../../../components/ui'
 import { EmptyState } from '../../../components/feedback/EmptyState';
 import { leads, applications, getEmployee, getCustomer } from '../../../data/mockData';
 import { ENABLE_WHATSAPP } from '../../../config/features';
-import { RecordFallback } from '../../../components/feedback/RecordFallback';
-import { useDatabaseSync } from '../../../hooks/useDatabaseSync';
 
 export function LeadDetails() {
   const { leadId } = useParams();
   const navigate = useNavigate();
-  // Hooks must run before the early not-found return (Rules of Hooks).
-  const [tab, setTab] = useState('overview');
-  // Re-render when data loads, so a full page reload doesn't show "not found" too early.
-  const { sync, retry } = useDatabaseSync();
-  // Lead IDs are backend UUIDs; use the route param as-is.
-  const lead = leadId ? leads.find(l => l.id === leadId) : undefined;
+  const numericLeadId = leadId ? Number(leadId) : NaN;
+  const lead = Number.isInteger(numericLeadId)
+    ? leads.find(l => l.id === numericLeadId)
+    : undefined;
 
   if (!lead) {
     return (
@@ -29,19 +25,11 @@ export function LeadDetails() {
           breadcrumbs={[{ label: 'Leads', to: '/leads' }, { label: 'Lead Details' }]}
           title="Lead Details"
         />
-        <RecordFallback
-          loaded={sync !== null}
-          error={sync?.leadsError}
-          noun="lead"
-          onRetry={retry}
-          notFound={
-            <EmptyState
-              icon={<Users size={48} />}
-              title="Lead Not Found"
-              description="The requested lead enquiry could not be found or has been removed."
-              action={<Button variant="primary" onClick={() => navigate('/leads')}>Back to Leads</Button>}
-            />
-          }
+        <EmptyState
+          icon={<Users size={48} />}
+          title="Lead Not Found"
+          description="The requested lead enquiry could not be found or has been removed."
+          action={<Button variant="primary" onClick={() => navigate('/leads')}>Back to Leads</Button>}
         />
       </div>
     );
@@ -55,6 +43,7 @@ export function LeadDetails() {
 
   const linkedCustomer = lead.customerId ? getCustomer(lead.customerId) : null;
   const linkedApp = lead.customerId ? applications.find(a => a.customerId === lead.customerId) : null;
+  const [tab, setTab] = useState('overview');
 
   return (
     <div>

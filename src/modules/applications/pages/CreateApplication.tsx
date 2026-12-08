@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Search, ArrowRight, ArrowLeft, Plus, UserPlus } from 'lucide-react';
-import { Button, Card, Badge, Field, Avatar, InlineAlert, SAVE_FAILED_MESSAGE } from '../../../components/ui';
-import { customers, services, getEmployee, employees, addApplicationAsync, addCustomerAsync, syncDatabaseState, PHONE_REQUIRED_MESSAGE } from '../../../data/mockData';
+import { Button, Card, Badge, Field, Avatar } from '../../../components/ui';
+import { customers, services, getEmployee, employees, addApplicationAsync, addCustomerAsync, syncDatabaseState } from '../../../data/mockData';
 
 export function CreateApplication() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
-  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [customerId, setCustomerId] = useState<number | null>(null);
   const [serviceCode, setServiceCode] = useState('udyam');
   const [title, setTitle] = useState('');
   const [assignee, setAssignee] = useState<number | null>(employees[0]?.id ?? null);
@@ -16,9 +16,6 @@ export function CreateApplication() {
   const [search, setSearch] = useState('');
   const [, setRefreshKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [quickAddError, setQuickAddError] = useState<string | null>(null);
-  const [quickAddPhoneError, setQuickAddPhoneError] = useState<string | null>(null);
-  const [createError, setCreateError] = useState<string | null>(null);
 
   // Quick-add customer modal state
   const [showAddCustomer, setShowAddCustomer] = useState(false);
@@ -54,27 +51,18 @@ export function CreateApplication() {
   const handleQuickAddCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCustName.trim() || isSubmitting) return;
-    if (!newCustPhone.trim()) {
-      setQuickAddPhoneError(PHONE_REQUIRED_MESSAGE);
-      return;
-    }
     setIsSubmitting(true);
-    setQuickAddError(null);
     try {
       const created = await addCustomerAsync({
         name: newCustName.trim(),
         business: newCustBusiness.trim() || '—',
-        phone: newCustPhone.trim(),
+        phone: newCustPhone.trim() || '—',
       });
       setCustomerId(created.id);
       setShowAddCustomer(false);
       setNewCustName('');
       setNewCustBusiness('');
       setNewCustPhone('');
-    } catch (err) {
-      // Keep the quick-add form open with the user's input so they can retry.
-      console.error('Failed to save customer:', err);
-      setQuickAddError(SAVE_FAILED_MESSAGE);
     } finally {
       setIsSubmitting(false);
     }
@@ -83,7 +71,6 @@ export function CreateApplication() {
   const handleCreate = async () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
-    setCreateError(null);
     try {
       const newApp = await addApplicationAsync({
         customerId: customerId ?? undefined,
@@ -95,10 +82,6 @@ export function CreateApplication() {
         collectionMethod: 'hybrid',
       });
       navigate(`/applications/${newApp.id}`);
-    } catch (err) {
-      // Stay on the review step so the user can retry.
-      console.error('Failed to save application:', err);
-      setCreateError(SAVE_FAILED_MESSAGE);
     } finally {
       setIsSubmitting(false);
     }
@@ -172,30 +155,18 @@ export function CreateApplication() {
                 <form onSubmit={handleQuickAddCustomer} style={{ padding: 16, border: '1px solid var(--orange-border)', borderRadius: 'var(--radius-md)', background: 'var(--orange-tint)', marginBottom: 16 }}>
                   <h4 style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>New Customer Details</h4>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {quickAddError && <InlineAlert>{quickAddError}</InlineAlert>}
                     <Field label="Full Name" required>
                       <input className="input" placeholder="e.g. Ramesh Kumar" value={newCustName} onChange={e => setNewCustName(e.target.value)} required />
                     </Field>
                     <Field label="Business Name">
                       <input className="input" placeholder="e.g. Acme Enterprises" value={newCustBusiness} onChange={e => setNewCustBusiness(e.target.value)} />
                     </Field>
-                    <Field label="Phone" required error={quickAddPhoneError ?? undefined}>
-                      <input
-                        className="input"
-                        type="tel"
-                        placeholder="+91 …"
-                        value={newCustPhone}
-                        onChange={e => {
-                          setNewCustPhone(e.target.value);
-                          if (quickAddPhoneError) setQuickAddPhoneError(null);
-                        }}
-                        aria-required="true"
-                        aria-invalid={!!quickAddPhoneError}
-                      />
+                    <Field label="Phone">
+                      <input className="input" placeholder="+91 …" value={newCustPhone} onChange={e => setNewCustPhone(e.target.value)} />
                     </Field>
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
                       <Button variant="ghost" size="sm" onClick={() => setShowAddCustomer(false)}>Cancel</Button>
-                      <Button variant="primary" size="sm" type="submit" disabled={!newCustName.trim() || isSubmitting}>{isSubmitting ? 'Saving…' : 'Save & Select'}</Button>
+                      <Button variant="primary" size="sm" type="submit" disabled={!newCustName.trim()}>Save & Select</Button>
                     </div>
                   </div>
                 </form>
@@ -322,11 +293,6 @@ export function CreateApplication() {
               <div style={{ marginTop: 16, padding: 12, background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', borderRadius: 'var(--radius-md)', fontSize: 13, color: 'var(--warning)' }}>
                 The application reference (e.g. TX-2026-XXXX) will be generated by the system after creation.
               </div>
-              {createError && (
-                <div style={{ marginTop: 16 }}>
-                  <InlineAlert>{createError}</InlineAlert>
-                </div>
-              )}
             </Card>
           )}
 
@@ -336,7 +302,7 @@ export function CreateApplication() {
             {step < 3 ? (
               <Button variant="primary" disabled={!canProceed()} onClick={() => setStep(step + 1)}>Continue <ArrowRight size={16} /></Button>
             ) : (
-              <Button variant="primary" disabled={isSubmitting} onClick={handleCreate}>{isSubmitting ? 'Saving…' : 'Create Application'}</Button>
+              <Button variant="primary" onClick={handleCreate}>Create Application</Button>
             )}
           </div>
         </div>

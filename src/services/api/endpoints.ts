@@ -38,7 +38,7 @@ export const ENDPOINTS = {
 
   APPLICATIONS: {
     BASE: '/applications',
-    BY_ID: (id: string) => `/applications/${id}`,
+    BY_ID: (id: number) => `/applications/${id}`,
     REQUIREMENTS: (id: number) => `/applications/${id}/requirements`,
   },
 

@@ -6,18 +6,14 @@ import { Card, Badge, Button, Avatar, PageHeader, TableContainer } from '../../.
 import { EmptyState } from '../../../components/feedback/EmptyState';
 import { customers, getEmployee, applications, stageLabels, documents, messages, conversations } from '../../../data/mockData';
 import { ENABLE_WHATSAPP, ENABLE_PROCESSING_QUEUE } from '../../../config/features';
-import { RecordFallback } from '../../../components/feedback/RecordFallback';
-import { useDatabaseSync } from '../../../hooks/useDatabaseSync';
 
 export function CustomerProfile() {
   const { customerId } = useParams();
   const navigate = useNavigate();
-  // Hooks must run before the early not-found return (Rules of Hooks).
-  const [tab, setTab] = useState('overview');
-  // Re-render when data loads, so a full page reload doesn't show "not found" too early.
-  const { sync, retry } = useDatabaseSync();
-  // Customer IDs are backend UUIDs; use the route param as-is.
-  const customer = customerId ? customers.find(c => c.id === customerId) : undefined;
+  const numericCustomerId = customerId ? Number(customerId) : NaN;
+  const customer = Number.isInteger(numericCustomerId)
+    ? customers.find(c => c.id === numericCustomerId)
+    : undefined;
 
   if (!customer) {
     return (
@@ -26,19 +22,11 @@ export function CustomerProfile() {
           breadcrumbs={[{ label: 'Customers', to: '/customers' }, { label: 'Customer Profile' }]}
           title="Customer Profile"
         />
-        <RecordFallback
-          loaded={sync !== null}
-          error={sync?.customersError}
-          noun="customer"
-          onRetry={retry}
-          notFound={
-            <EmptyState
-              icon={<Users size={48} />}
-              title="Customer Not Found"
-              description="The requested customer record does not exist or has been removed."
-              action={<Button variant="primary" onClick={() => navigate('/customers')}>Back to Customers</Button>}
-            />
-          }
+        <EmptyState
+          icon={<Users size={48} />}
+          title="Customer Not Found"
+          description="The requested customer record does not exist or has been removed."
+          action={<Button variant="primary" onClick={() => navigate('/customers')}>Back to Customers</Button>}
         />
       </div>
     );
@@ -50,6 +38,7 @@ export function CustomerProfile() {
     role: 'Not assigned',
   };
 
+  const [tab, setTab] = useState('overview');
   const custApps = applications.filter(a => a.customerId === customer.id);
   const conv = conversations.find(c => c.customerId === customer.id || c.name === customer.name);
   const custAppIds = new Set(custApps.map(a => a.id));
@@ -185,13 +174,13 @@ export function CustomerProfile() {
                 )}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                {messages.filter(m => conv && m.conversationId === conv.id).length === 0 ? (
+                {messages.filter(m => m.conversationId === customer.id || (conv && m.conversationId === conv.id)).length === 0 ? (
                   <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
                     No WhatsApp messages recorded for this customer yet.
                   </div>
                 ) : (
                   messages
-                    .filter(m => conv && m.conversationId === conv.id)
+                    .filter(m => m.conversationId === customer.id || (conv && m.conversationId === conv.id))
                     .map((msg, idx) => (
                       <div key={idx} style={{ padding: '12px 18px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 10 }}>
                         <Smartphone size={16} style={{ color: '#218653', marginTop: 2, flexShrink: 0 }} />

@@ -7,7 +7,6 @@ import {
   ENABLE_WHATSAPP, ENABLE_MSME_UDYAM, ENABLE_FIELD_MAPPING,
   ENABLE_PROCESSING_QUEUE, ENABLE_REPORTS,
 } from '@/config/features';
-import { ADMIN_ROUTES } from '@/constants/routes.constants';
 
 export type NavItem = {
   label: string;
@@ -95,21 +94,21 @@ export const navSections: NavSection[] = [
   {
     title: 'Administration',
     items: [
-      { label: 'Integrations', path: ADMIN_ROUTES.INTEGRATIONS, icon: Plug },
-      { label: 'Users & Roles', path: ADMIN_ROUTES.USERS, icon: Users },
+      { label: 'Integrations', path: '/admin/integrations', icon: Plug },
+      { label: 'Users & Roles', path: '/admin/users', icon: Users },
       {
         label: 'Employee Management',
-        path: ADMIN_ROUTES.EMPLOYEE_MANAGEMENT,
+        path: '/admin/employee-management',
         icon: Briefcase,
       },
       {
       label: 'User Requests',
-      path: ADMIN_ROUTES.USER_REQUESTS,
+      path: '/admin/user-requests',
       icon: ClipboardList,
      },
-      { label: 'Settings', path: ADMIN_ROUTES.SETTINGS, icon: Settings },
-      { label: 'Security & Retention', path: ADMIN_ROUTES.SECURITY, icon: ShieldCheck },
-      { label: 'Audit Logs', path: ADMIN_ROUTES.AUDIT_LOGS, icon: ScrollText },
+      { label: 'Settings', path: '/admin/settings', icon: Settings },
+      { label: 'Security & Retention', path: '/admin/security', icon: ShieldCheck },
+      { label: 'Audit Logs', path: '/admin/audit', icon: ScrollText },
     ],
   },
 ];

@@ -3,10 +3,10 @@ import apiClient from './api-client';
 import { ENDPOINTS } from './endpoints';
 
 export interface BackendApplication {
-  id: string;
+  id: number;
   application_number: string;
-  customer_id: string;
-  service_version_id: string;
+  customer_id: number;
+  service_version_id: number;
   customer_name?: string | null;
   service_code?: string | null;
   service_name?: string | null;
@@ -19,10 +19,10 @@ export interface BackendApplication {
 }
 
 export interface BackendApplicationCreate {
-  customer_id?: string;
+  customer_id?: number;
   customer_name?: string;
   customer_phone?: string;
-  service_version_id?: string;
+  service_version_id?: number;
   service_code?: string;
   priority?: string;
   stage?: string;
@@ -36,7 +36,7 @@ export const applicationsApi = {
     return await apiClient<BackendApplication[]>(ENDPOINTS.APPLICATIONS.BASE);
   },
 
-  async getApplicationById(id: string): Promise<BackendApplication> {
+  async getApplicationById(id: number): Promise<BackendApplication> {
     return await apiClient<BackendApplication>(ENDPOINTS.APPLICATIONS.BY_ID(id));
   },
 

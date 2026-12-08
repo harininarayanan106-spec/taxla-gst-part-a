@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, AlertTriangle } from 'lucide-react';
-import { Button, Card, Field, PageHeader, InlineAlert, SAVE_FAILED_MESSAGE } from '../../../components/ui';
-import { customers, employees, addLeadAsync, PHONE_REQUIRED_MESSAGE } from '../../../data/mockData';
+import { Button, Card, Field, PageHeader } from '../../../components/ui';
+import { customers, employees, addLeadAsync } from '../../../data/mockData';
 
 export function CreateLead() {
   const navigate = useNavigate();
@@ -17,12 +17,9 @@ export function CreateLead() {
   const [nextFollowUp, setNextFollowUp] = useState('');
   const [showDuplicate, setShowDuplicate] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [phoneError, setPhoneError] = useState<string | null>(null);
 
   const checkDuplicate = (v: string) => {
     setPhone(v);
-    if (phoneError) setPhoneError(null);
     if (v.replace(/\s/g, '').length >= 6) {
       setShowDuplicate(customers.some(c => c.phone.includes(v.replace(/\s/g, '').slice(-6))));
     } else {
@@ -32,18 +29,13 @@ export function CreateLead() {
 
   const handleCreateLead = async () => {
     if (!name.trim() || isSubmitting) return;
-    if (!phone.trim()) {
-      setPhoneError(PHONE_REQUIRED_MESSAGE);
-      return;
-    }
 
     setIsSubmitting(true);
-    setSaveError(null);
     try {
       const newLead = await addLeadAsync({
         name: name.trim(),
         business: business.trim() || '—',
-        phone: phone.trim(),
+        phone: phone.trim() || '—',
         email: email.trim() || '',
         source,
         service,
@@ -53,10 +45,6 @@ export function CreateLead() {
       });
 
       navigate(`/leads/${newLead.id}`);
-    } catch (err) {
-      // Stay on the form with the user's input so they can retry.
-      console.error('Failed to save lead:', err);
-      setSaveError(SAVE_FAILED_MESSAGE);
     } finally {
       setIsSubmitting(false);
     }
@@ -89,15 +77,13 @@ export function CreateLead() {
               placeholder="e.g. Kumar Enterprises"
             />
           </Field>
-          <Field label="Phone number" required error={phoneError ?? undefined}>
+          <Field label="Phone number" required>
             <input
               className="input"
-              type="tel"
               value={phone}
               onChange={e => checkDuplicate(e.target.value)}
               placeholder="+91 …"
-              aria-required="true"
-              aria-invalid={!!phoneError}
+              required
             />
           </Field>
           <Field label="Email (optional)">
@@ -173,17 +159,9 @@ export function CreateLead() {
           </div>
         )}
 
-        {saveError && (
-          <div style={{ marginTop: 16 }}>
-            <InlineAlert>{saveError}</InlineAlert>
-          </div>
-        )}
-
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 24 }}>
           <Button variant="ghost" onClick={() => navigate('/leads')} icon={<ArrowLeft size={16} />}>Cancel</Button>
-          <Button variant="primary" disabled={!name.trim() || isSubmitting} onClick={handleCreateLead}>
-            {isSubmitting ? 'Saving…' : 'Create Lead'}
-          </Button>
+          <Button variant="primary" disabled={!name.trim()} onClick={handleCreateLead}>Create Lead</Button>
         </div>
       </Card>
     </div>

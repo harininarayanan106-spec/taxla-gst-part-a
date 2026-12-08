@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 
 import { navSections } from '../navigation';
-import { ADMIN_ROUTES } from '@/constants/routes.constants';
 import { notifications } from '@/data/mockData';
 import { Avatar } from '@/components/ui/Avatar';
 import {
@@ -53,10 +52,10 @@ export function Sidebar({
   // UserRole is a string, not an object.
   const isAdmin = user?.role === 'Admin';
 
-  const adminOnlyPaths: string[] = [
-    ADMIN_ROUTES.USERS,
-    ADMIN_ROUTES.EMPLOYEE_MANAGEMENT,
-    ADMIN_ROUTES.USER_REQUESTS,
+  const adminOnlyPaths = [
+    '/admin/users',
+    '/admin/employee-management',
+    '/admin/user-requests',
   ];
 
   const visibleSections = navSections
@@ -531,7 +530,7 @@ export function TopBar({
                   className="dropdown-item"
                   onClick={() => {
                     setShowProfile(false);
-                    navigate(ADMIN_ROUTES.SETTINGS);
+                    navigate('/admin/settings');
                   }}
                 >
                   <SettingsIcon size={16} /> Settings

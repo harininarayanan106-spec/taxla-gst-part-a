@@ -5,13 +5,12 @@ export type UserRole =
   | 'Operational Lead'
   | 'Reviewer';
 
-// IDs are backend UUIDs. tenantId is the user's active organization ID.
 export interface User {
-  id: string;
+  id: number;
   email: string;
   fullName: string;
   role: UserRole;
-  tenantId: string;
+  tenantId: number;
 }
 
 export interface LoginCredentials {
@@ -30,7 +29,7 @@ export interface RegistrationRequest {
 export interface RegistrationResponse {
   message: string;
   user: {
-    id: string;
+    id: number;
     email: string;
     name: string;
     phone: string | null;
