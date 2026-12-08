@@ -108,16 +108,62 @@ export function validateCheckpointInput(type: string, p: ResolveCheckpointPayloa
   return null;
 }
 
+/** Persistent browser on the filing display (noVNC). `manual` = operator has control. */
+export interface BrowserDialogOut {
+  type: string;
+  text: string;
+  at?: string;
+}
+
+export interface BrowserSessionOut {
+  active: boolean;
+  /** Manual launch accepted by the worker; the browser is still opening. */
+  pending?: boolean;
+  session_id?: string | null;
+  mode?: 'automated' | 'manual' | null;
+  status?: 'active' | 'idle' | null;
+  application_id?: number | null;
+  run_id?: number | null;
+  created_at?: string | null;
+  last_activity_at?: string | null;
+  idle_timeout_seconds: number;
+  browser_mode?: string | null;
+  reason?: string | null;
+  recent_dialogs: BrowserDialogOut[];
+  same_organization: boolean;
+}
+
+export interface CompleteManualPayload {
+  udyam_number?: string;
+  notes?: string;
+}
+
+/** Server code returned (409) when a manual browser session holds the filing display. */
+export const BROWSER_SESSION_ACTIVE = 'BROWSER_SESSION_ACTIVE';
+
+/**
+ * Manual control: the operator may click/type in the live view. True for a manual session, or
+ * when a run stopped (failed / cancelled / outcome unknown) and its browser was kept open.
+ */
+export function isManualControl(session?: BrowserSessionOut | null, run?: Pick<WorkflowRunOut, 'id' | 'status'> | null): boolean {
+  if (!session?.active) return false;
+  if (session.mode === 'manual') return true;
+  return !!run && session.run_id === run.id && ['failed', 'cancelled', 'outcome_unknown'].includes(run.status);
+}
+
 export const ACTIVE_STATUSES: RunStatus[] = ['queued', 'running', 'waiting_human'];
 export const TERMINAL_STATUSES: RunStatus[] = ['completed', 'failed', 'cancelled', 'outcome_unknown'];
 
 export const workflowService = {
   /** idempotencyKey: reuse the SAME key when retrying the same click (server replays instead of duplicating). */
-  async startWorkflow(appId: number, mode: RunMode = 'live', idempotencyKey = newIdempotencyKey()): Promise<WorkflowRunOut> {
+  async startWorkflow(
+    appId: number, mode: RunMode = 'live', idempotencyKey = newIdempotencyKey(), opts: { forceReplace?: boolean } = {},
+  ): Promise<WorkflowRunOut> {
     return apiClient<WorkflowRunOut>(ENDPOINTS.WORKFLOWS.START(appId), {
       method: 'POST',
       body: JSON.stringify({ application_id: appId, mode }),
       idempotencyKey,
+      params: opts.forceReplace ? { force_replace: true } : undefined,
     });
   },
 
@@ -152,8 +198,63 @@ export const workflowService = {
     return apiClient<WorkflowRunOut>(ENDPOINTS.WORKFLOWS.CANCEL(runId), { method: 'POST' });
   },
 
-  async retryWorkflow(runId: number, idempotencyKey = newIdempotencyKey()): Promise<WorkflowRunOut> {
-    return apiClient<WorkflowRunOut>(ENDPOINTS.WORKFLOWS.RETRY(runId), { method: 'POST', idempotencyKey });
+  async retryWorkflow(runId: number, idempotencyKey = newIdempotencyKey(), opts: { forceReplace?: boolean } = {}): Promise<WorkflowRunOut> {
+    return apiClient<WorkflowRunOut>(ENDPOINTS.WORKFLOWS.RETRY(runId), {
+      method: 'POST',
+      idempotencyKey,
+      params: opts.forceReplace ? { force_replace: true } : undefined,
+    });
+  },
+
+  /** Stop automation. keepBrowser (default) leaves Chromium open on the portal for manual takeover. */
+  async cancelRun(runId: number, { keepBrowser = true }: { keepBrowser?: boolean } = {}): Promise<WorkflowRunOut> {
+    return apiClient<WorkflowRunOut>(ENDPOINTS.WORKFLOWS.CANCEL(runId), {
+      method: 'POST',
+      params: { keep_browser: keepBrowser },
+    });
+  },
+
+  /** Open the official Udyam portal in the filing browser (manual mode, no automation steps). */
+  async startManualSession(applicationId: number, { forceReplace = false }: { forceReplace?: boolean } = {}): Promise<BrowserSessionOut> {
+    return apiClient<BrowserSessionOut>(ENDPOINTS.WORKFLOWS.SESSIONS_MANUAL, {
+      method: 'POST',
+      body: JSON.stringify({ application_id: applicationId, force_replace: forceReplace }),
+    });
+  },
+
+  async getActiveBrowserSession(filter: { applicationId?: number; runId?: number } = {}): Promise<BrowserSessionOut> {
+    return apiClient<BrowserSessionOut>(ENDPOINTS.WORKFLOWS.SESSIONS_ACTIVE, {
+      params: { application_id: filter.applicationId, run_id: filter.runId },
+    });
+  },
+
+  async closeBrowserSession(sessionId?: string | null): Promise<{ closed: boolean; requested: number }> {
+    return apiClient<{ closed: boolean; requested: number }>(ENDPOINTS.WORKFLOWS.SESSIONS_CLOSE, {
+      method: 'POST',
+      body: JSON.stringify(sessionId ? { session_id: sessionId } : {}),
+    });
+  },
+
+  /**
+   * Completely Close Automation: stops the Playwright run (no manual takeover) and closes the
+   * portal browser of that application / run / session.
+   */
+  async terminateAutomation(target: { applicationId?: number; runId?: number; sessionId?: string | null }): Promise<{ run_cancelled: boolean; browsers_closed: number }> {
+    return apiClient<{ run_cancelled: boolean; browsers_closed: number }>(ENDPOINTS.WORKFLOWS.SESSIONS_TERMINATE, {
+      method: 'POST',
+      body: JSON.stringify({
+        application_id: target.applicationId,
+        run_id: target.runId,
+        session_id: target.sessionId || undefined,
+      }),
+    });
+  },
+
+  async completeRunManually(runId: number, payload: CompleteManualPayload = {}): Promise<WorkflowRunOut> {
+    return apiClient<WorkflowRunOut>(ENDPOINTS.WORKFLOWS.COMPLETE_MANUAL(runId), {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   async reconcileRun(runId: number, resolution: 'registered' | 'not_registered', urn?: string): Promise<WorkflowRunOut> {

@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { CheckCircle2, Clock, AlertCircle, ArrowLeft, Workflow, RotateCcw, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, AlertCircle, ArrowLeft, Workflow, RotateCcw, XCircle, MonitorPlay, Power } from 'lucide-react';
 import { Card, Badge, Button, PageHeader } from '../../../components/ui';
 import { EmptyState } from '../../../components/feedback/EmptyState';
-import { workflowService, ACTIVE_STATUSES, type WorkflowRunOut } from '../../../services/api/workflow.service';
+import { workflowService, ACTIVE_STATUSES, isManualControl, type WorkflowRunOut } from '../../../services/api/workflow.service';
+import { useBrowserSession } from '../../../hooks/useBrowserSession';
+import { LiveViewPanel } from '../components/LiveViewPanel';
+import { ManualControlBar } from '../components/ManualControlBar';
+import { launchWithBrowserGuard } from '../browserGuard';
 import { useRunStream } from '../../../hooks/useRunStream';
 import { Can } from '../../../components/auth/Can';
 import { PERMS } from '../../../services/api/permissions';
 import { RUN_STATUS_BADGE, RUN_STATUS_LABEL, errorHelp } from '../constants/errorCodes';
 import { ArtifactImage } from '../components/ArtifactImage';
 import { RunTimeline } from '../components/RunTimeline';
+import { newIdempotencyKey as newRetryKey } from '../../../services/api/interceptors';
 
 export function WorkflowRunDetails() {
   const { runId } = useParams();
@@ -19,6 +24,10 @@ export function WorkflowRunDetails() {
   const [notFound, setNotFound] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [liveOpen, setLiveOpen] = useState(false);
+  const { session: browserSession, refresh: refreshBrowserSession } = useBrowserSession(
+    { runId: Number.isInteger(id) ? id : undefined }, { enabled: Number.isInteger(id) },
+  );
 
   const load = useCallback(async () => {
     if (!Number.isInteger(id)) return setNotFound(true);
@@ -48,16 +57,20 @@ export function WorkflowRunDetails() {
   if (!run) return <div style={{ padding: 32, color: 'var(--text-muted)' }}>Loading run…</div>;
 
   const active = ACTIVE_STATUSES.includes(run.status);
+  const manualControl = isManualControl(browserSession, run);
+  const browserOpen = !!browserSession?.active;
   const help = errorHelp(run.error_details?.error_code);
 
-  const doAction = async (fn: () => Promise<WorkflowRunOut>, confirmText?: string) => {
+  const doAction = async (fn: () => Promise<WorkflowRunOut | null>, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return;
     setBusy(true);
     setActionError(null);
     try {
       const res = await fn();
+      if (!res) return;
       if (res.id !== run.id) navigate(`/workflows/runs/${res.id}`);
       else setRun(res);
+      refreshBrowserSession();
     } catch (e: any) {
       setActionError(e?.message || 'Action failed');
     } finally {
@@ -74,17 +87,53 @@ export function WorkflowRunDetails() {
         actions={
           <div style={{ display: 'flex', gap: 8 }}>
             <Button variant="secondary" icon={<ArrowLeft size={16} />} onClick={() => navigate(`/applications/${run.application_id}`)}>Application</Button>
+            {(active || browserOpen) && (
+              <Button variant={liveOpen ? 'primary' : 'secondary'} icon={<MonitorPlay size={16} />} onClick={() => setLiveOpen(!liveOpen)}>
+                {liveOpen ? 'Hide live view' : 'Live view'}
+              </Button>
+            )}
+            {(active || browserOpen) && (
+              <Can permission={PERMS.WORKFLOWS_CANCEL}>
+                <Button variant="danger" icon={<Power size={16} />} disabled={busy}
+                  onClick={async () => {
+                    if (!window.confirm('Completely close automation? The robot stops and the portal browser closes. You will NOT be able to continue this filing manually.')) return;
+                    setBusy(true);
+                    setActionError(null);
+                    try {
+                      await workflowService.terminateAutomation({ runId: run.id, sessionId: browserSession?.session_id });
+                      setLiveOpen(false);
+                      await load();
+                      await refreshBrowserSession();
+                    } catch (e: any) {
+                      setActionError(e?.message || 'Failed to close the automation');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}>
+                  Completely Close Automation
+                </Button>
+              </Can>
+            )}
             {active && (
               <Can permission={PERMS.WORKFLOWS_CANCEL}>
                 <Button variant="danger" icon={<XCircle size={16} />} disabled={busy}
-                  onClick={() => doAction(() => workflowService.cancelWorkflow(run.id), 'Cancel this filing run?')}>Cancel run</Button>
+                  onClick={() => doAction(async () => {
+                    const res = await workflowService.cancelRun(run.id, { keepBrowser: true });
+                    setLiveOpen(true);
+                    return res;
+                  }, 'Stop the automation now? The portal browser stays open so you can finish manually.')}>
+                  Stop Automation (Keep Browser Open)
+                </Button>
               </Can>
             )}
             {(run.status === 'failed' || run.status === 'cancelled') && !run.final_submit_clicked_at && (
               <Can permission={run.mode === 'live' ? [PERMS.WORKFLOWS_EXECUTE, PERMS.WORKFLOWS_EXECUTE_LIVE] : PERMS.WORKFLOWS_EXECUTE}>
                 <Button variant="primary" icon={<RotateCcw size={16} />} disabled={busy}
-                  onClick={() => doAction(() => workflowService.retryWorkflow(run.id),
-                    'Retry starts a new browser session from Aadhaar OTP (a new OTP will be needed). Continue?')}>Retry run</Button>
+                  onClick={() => {
+                    const key = newRetryKey();
+                    return doAction(() => launchWithBrowserGuard(forceReplace => workflowService.retryWorkflow(run.id, key, { forceReplace })),
+                      'Retry starts a new browser session from Aadhaar OTP (a new OTP will be needed). Continue?');
+                  }}>Retry run</Button>
               </Can>
             )}
             {run.status === 'outcome_unknown' && <Button variant="primary" onClick={() => navigate('/workflows/reconciliation')}>Reconcile</Button>}
@@ -98,6 +147,21 @@ export function WorkflowRunDetails() {
         {run.heartbeat_at && active && <Badge variant="neutral" size="sm">Heartbeat {new Date(run.heartbeat_at).toLocaleTimeString()}</Badge>}
       </div>
       {actionError && <div style={{ marginBottom: 12, color: 'var(--error)', fontSize: 13 }}>{actionError}</div>}
+
+      {manualControl && browserSession && (
+        <div style={{ marginBottom: 16 }}>
+          <ManualControlBar session={browserSession} run={run} onChanged={res => {
+            if (res) setRun(res); else load();
+            refreshBrowserSession();
+          }} />
+        </div>
+      )}
+      {liveOpen && (
+        <div style={{ marginBottom: 16 }}>
+          <LiveViewPanel interactive={manualControl} running={active && !manualControl} session={browserSession}
+            onClose={() => setLiveOpen(false)} />
+        </div>
+      )}
 
       {(run.status === 'failed' || run.status === 'outcome_unknown') && (
         <Card style={{ marginBottom: 16, borderColor: 'var(--error-border)' }}>
