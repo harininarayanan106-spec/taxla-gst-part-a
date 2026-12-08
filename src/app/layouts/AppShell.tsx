@@ -246,7 +246,8 @@ export function TopBar({
   const handleLogout = () => {
     setShowProfile(false);
     logout();
-    navigate('/login', { replace: true });
+    // Discard in-memory customer and lead records when the session ends.
+    window.location.replace('/login');
   };
 
   return (
