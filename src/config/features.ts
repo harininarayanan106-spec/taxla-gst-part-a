@@ -60,8 +60,17 @@ export const LIVE_VIEW_URL: string =
   (import.meta.env.VITE_LIVE_VIEW_URL as string | undefined) ||
   `http://${window.location.hostname}:6080/vnc.html?autoconnect=true&resize=scale&reconnect=true`;
 
+/**
+ * Live-view URL with noVNC's `view_only` flag. View-only while automation drives the browser (so a
+ * stray click cannot disturb Playwright); interactive during manual takeover.
+ */
+export function liveViewUrl({ viewOnly = false }: { viewOnly?: boolean } = {}): string {
+  const sep = LIVE_VIEW_URL.includes('?') ? '&' : '?';
+  return `${LIVE_VIEW_URL}${sep}view_only=${viewOnly ? 'true' : 'false'}`;
+}
+
 /** Open (or bring back) the live-view window. One window is reused for all clicks. */
-export function openLiveView(): void {
-  const w = window.open(LIVE_VIEW_URL, 'taxla-live-view');
+export function openLiveView(viewOnly = false): void {
+  const w = window.open(liveViewUrl({ viewOnly }), 'taxla-live-view');
   w?.focus();
 }

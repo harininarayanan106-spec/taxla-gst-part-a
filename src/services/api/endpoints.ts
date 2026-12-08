@@ -91,6 +91,11 @@ export const ENDPOINTS = {
     ARTIFACT: (artifactId: number) => `/workflows/artifacts/${artifactId}`,
     PENDING_CHECKPOINTS: '/workflows/checkpoints/pending',
     RESOLVE_CHECKPOINT: (checkpointId: number) => `/workflows/checkpoints/${checkpointId}/resolve`,
+    COMPLETE_MANUAL: (runId: number) => `/workflows/runs/${runId}/complete-manual`,
+    SESSIONS_MANUAL: '/workflows/sessions/manual',
+    SESSIONS_ACTIVE: '/workflows/sessions/active',
+    SESSIONS_CLOSE: '/workflows/sessions/close',
+    SESSIONS_TERMINATE: '/workflows/sessions/terminate',
   },
 
   AUTOMATION: {

@@ -3,12 +3,12 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   FileText, CheckCircle2, AlertCircle, Clock, Wallet,
   Workflow, ArrowRight, RotateCw,
-  Play, ShieldAlert, Award, X, MonitorPlay, ClipboardEdit, Check, Lock, Upload, ShieldCheck, Hourglass, XCircle, Trash2,
+  Play, ShieldAlert, Award, X, MonitorPlay, Globe, Power, ClipboardEdit, Check, Lock, Upload, ShieldCheck, Hourglass, XCircle, Trash2,
 } from 'lucide-react';
 import { Card, Badge, Avatar, Button, ProgressBar, PageHeader } from '../../../components/ui';
 import { NextActionCard, Section, type ActionTone } from '../../../components/journey/Journey';
 import { EmptyState } from '../../../components/feedback/EmptyState';
-import { ENABLE_PROCESSING_QUEUE, ENABLE_PAYMENT_VERIFICATION, LIVE_VIEW_URL, openLiveView } from '../../../config/features';
+import { ENABLE_PROCESSING_QUEUE, ENABLE_PAYMENT_VERIFICATION } from '../../../config/features';
 import { stageLabels, syncDatabaseState } from '../../../data/mockData';
 import { applicationsApi, type BackendApplication } from '../../../services/api/applications.service';
 import { crmApi, type BackendCustomer } from '../../../services/api/crm.service';
@@ -22,8 +22,13 @@ import {
 } from '../../../services/api/requirements.service';
 import {
   workflowService,
+  isManualControl,
   type WorkflowRunOut,
 } from '../../../services/api/workflow.service';
+import { LiveViewPanel } from '../../workflows/components/LiveViewPanel';
+import { ManualControlBar } from '../../workflows/components/ManualControlBar';
+import { launchWithBrowserGuard, openManualWithGuard } from '../../workflows/browserGuard';
+import { useBrowserSession } from '../../../hooks/useBrowserSession';
 import apiClient from '../../../services/api/api-client';
 import { validateCheckpointInput } from '../../../services/api/workflow.service';
 import { newIdempotencyKey } from '../../../services/api/interceptors';
@@ -1274,6 +1279,8 @@ function WorkflowTab({
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [resuming, setResuming] = useState(false);
+  const [openingManual, setOpeningManual] = useState(false);
+  const [terminating, setTerminating] = useState(false);
   // Official Udyam portal only (mock/demo portals removed 2026-12-03).
   const mode = 'live' as const;
   const [otpInput, setOtpInput] = useState('');
@@ -1301,6 +1308,11 @@ function WorkflowTab({
   const activeRun = runs[0];
   const pendingCheckpoint = activeRun?.checkpoints?.find(c => c.status === 'waiting');
   const isExecuting = activeRun?.status === 'queued' || activeRun?.status === 'running' || activeRun?.status === 'waiting_human';
+  // Persistent filing browser for THIS application (automated run, manual takeover or manual launch).
+  const { session: browserSession, refresh: refreshBrowserSession } = useBrowserSession({ applicationId }, { enabled: !!applicationId });
+  const browserOpen = !!browserSession?.active || !!browserSession?.pending;
+  const manualControl = isManualControl(browserSession, activeRun);
+  const sessionRun = browserSession?.run_id ? runs.find(r => r.id === browserSession.run_id) ?? null : null;
 
   // Auto-poll when run is executing or waiting
   useEffect(() => {
@@ -1325,8 +1337,12 @@ function WorkflowTab({
     try {
       localStorage.setItem('taxla_workflow_mode', mode);
       // Same key for this click: a network retry replays the run instead of starting a duplicate.
-      await workflowService.startWorkflow(applicationId, mode, newIdempotencyKey());
+      const key = newIdempotencyKey();
+      const started = await launchWithBrowserGuard(forceReplace =>
+        workflowService.startWorkflow(applicationId, mode, key, { forceReplace }));
+      if (!started) return;
       await fetchRuns();
+      refreshBrowserSession();
       onApplicationUpdated();
     } catch (err: any) {
       setError(err?.message || 'Failed to initiate portal automation workflow');
@@ -1356,14 +1372,58 @@ function WorkflowTab({
     setCancelling(true);
     setError(null);
     try {
-      await workflowService.cancelWorkflow(activeRun.id);
+      // Stop Playwright now but keep Chromium on the current portal screen (manual takeover).
+      await workflowService.cancelRun(activeRun.id, { keepBrowser: true });
       await fetchRuns();
+      await refreshBrowserSession();
+      setLiveOpen(true);
       onApplicationUpdated();
     } catch (err: any) {
       setError(err?.message || 'Failed to cancel automation');
     } finally {
       setCancelling(false);
     }
+  };
+
+  const handleOpenPortalManually = async () => {
+    if (!applicationId) return;
+    setOpeningManual(true);
+    setError(null);
+    try {
+      const s = await openManualWithGuard(applicationId);
+      if (!s) return;
+      await refreshBrowserSession();
+      setLiveOpen(true);
+    } catch (err: any) {
+      setError(err?.message || 'Failed to open the portal');
+    } finally {
+      setOpeningManual(false);
+    }
+  };
+
+  /** Stop Playwright AND close the portal browser: no manual takeover afterwards. */
+  const handleTerminateAutomation = async () => {
+    if (!applicationId) return;
+    if (!window.confirm('Completely close automation? The robot stops and the portal browser closes. You will NOT be able to continue this filing manually.')) return;
+    setTerminating(true);
+    setError(null);
+    try {
+      await workflowService.terminateAutomation({ applicationId });
+      setLiveOpen(false);
+      await fetchRuns();
+      await refreshBrowserSession();
+      onApplicationUpdated();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to close the automation');
+    } finally {
+      setTerminating(false);
+    }
+  };
+
+  const handleManualChanged = async () => {
+    await fetchRuns();
+    await refreshBrowserSession();
+    onApplicationUpdated();
   };
 
   const handleResolveCheckpoint = async (panAction?: 'confirm' | 'cancel') => {
@@ -1398,6 +1458,7 @@ function WorkflowTab({
     final_submission_checkpoint: 'Final submit (OTP & captcha)',
     urn_certificate_generation: 'Getting the Udyam number',
     certificate_download: 'Downloading the certificate',
+    completed_manually: 'Completed manually on the portal',
   };
   const stepLabel = (name?: string) => (name ? stepLabels[name] || name.replace(/_/g, ' ') : '');
 
@@ -1469,15 +1530,30 @@ function WorkflowTab({
             <p>The bot fills the form on udyamregistration.gov.in. Keep the applicant reachable — an Aadhaar OTP is needed.</p>
           </div>
           <div className="pf-head-actions">
-            {isExecuting && (
+            {(isExecuting || browserOpen) && (
               <Button variant={liveOpen ? 'primary' : 'secondary'} size="sm" icon={<MonitorPlay size={14} />} onClick={() => setLiveOpen(!liveOpen)}>
-                {liveOpen ? 'Hide live view' : 'Watch live'}
+                {liveOpen ? 'Hide live view' : manualControl ? 'Open live view' : 'Watch live'}
+              </Button>
+            )}
+            {(isExecuting || browserOpen) && hasAll([PERMS.WORKFLOWS_CANCEL]) && (
+              <Button variant="danger" size="sm" icon={<Power size={14} className={terminating ? 'spin' : ''} />}
+                disabled={terminating} onClick={handleTerminateAutomation}
+                title="Stop the robot and close the portal browser (no manual filling afterwards)">
+                {terminating ? 'Closing…' : 'Completely Close Automation'}
               </Button>
             )}
             {isExecuting && hasAll([PERMS.WORKFLOWS_CANCEL]) && (
               <Button variant="secondary" size="sm" icon={cancelling ? <RotateCw size={14} className="spin" /> : <X size={14} />}
-                disabled={cancelling} onClick={handleCancelWorkflow}>
-                {cancelling ? 'Stopping…' : 'Stop filing'}
+                disabled={cancelling} onClick={handleCancelWorkflow}
+                title="Stops the robot immediately; the portal stays open so you can finish by hand">
+                {cancelling ? 'Stopping…' : 'Stop Automation (Keep Browser Open)'}
+              </Button>
+            )}
+            {!isExecuting && !manualControl && hasAll([PERMS.WORKFLOWS_EXECUTE, PERMS.WORKFLOWS_EXECUTE_LIVE]) && (
+              <Button variant="secondary" size="sm" icon={<Globe size={14} className={openingManual ? 'spin' : ''} />}
+                disabled={starting || resuming || openingManual} onClick={handleOpenPortalManually}
+                title="Open udyamregistration.gov.in in the filing browser without running the robot">
+                {openingManual ? 'Opening…' : 'Open Portal Manually'}
               </Button>
             )}
             {!isExecuting && mode === 'live' && hasAll([PERMS.WORKFLOWS_RESUME, PERMS.WORKFLOWS_EXECUTE_LIVE]) && (
@@ -1491,7 +1567,7 @@ function WorkflowTab({
               icon={isExecuting ? <RotateCw size={14} className="spin" /> : <Play size={14} />}
               disabled={isExecuting || starting || resuming || !isApproved || !canStartMode}
               onClick={handleStartWorkflow}>
-              {starting ? 'Starting…' : isExecuting ? 'Filing in progress' : failed ? 'Try again' : activeRun?.status === 'completed' ? 'File again' : 'Start filing'}
+              {starting ? 'Starting…' : isExecuting ? 'Filing in progress' : failed ? 'Try again' : activeRun?.status === 'completed' ? 'File again' : 'Start Automated Filing'}
             </Button>
           </div>
         </div>
@@ -1500,12 +1576,21 @@ function WorkflowTab({
           <div className="pf-note"><Lock size={14} /> Approve the application first. Filing unlocks after approval.</div>
         )}
         {error && <div className="pf-alert"><AlertCircle size={15} /> {error}</div>}
+        {browserSession?.pending && (
+          <div className="pf-note"><RotateCw size={14} className="spin" /> Opening the Udyam portal in the filing browser…</div>
+        )}
+        {manualControl && browserSession && (
+          <ManualControlBar session={browserSession} run={sessionRun} onChanged={handleManualChanged} />
+        )}
       </Card>
 
-      {liveOpen && <LiveViewPanel onClose={() => setLiveOpen(false)} running={isExecuting} />}
+      {liveOpen && (
+        <LiveViewPanel onClose={() => setLiveOpen(false)} running={isExecuting && !manualControl}
+          interactive={manualControl} session={browserSession} />
+      )}
 
       {!activeRun && !loading && isApproved && (
-        <div className="pf-empty">No filing yet. Press <strong>Start filing</strong> when the applicant is ready to share the OTP.</div>
+        <div className="pf-empty">No filing yet. Press <strong>Start Automated Filing</strong> when the applicant is ready to share the OTP.</div>
       )}
 
       {/* Latest attempt */}
@@ -1794,26 +1879,4 @@ function friendlyError(raw: string, _step?: string): { title: string; explain: s
   if (m(/timeout|timed out|net::|err_|connection|503|502|504|unavailable|not responding|navigation|dns|refused/)) return { title: 'Government website was not responding', explain: 'The Udyam website was slow or down at that moment.', fix: 'Wait a few minutes, then press Try again.' };
   if (m(/browser|playwright|chromium|target closed|page closed|crash|context|selector|locator|element/)) return { title: 'The filing bot stopped unexpectedly', explain: 'The portal page changed or did not load as expected.', fix: 'Press Try again. If it fails again, copy the error and send it to your support team.' };
   return { title: 'The portal did not accept the filing', explain: 'The government portal stopped the filing.', fix: 'Check the application data and press Try again. If it keeps failing, send the error to your support team.' };
-}
-
-/** The bot's browser, shown inside the page (no pop-up needed). */
-function LiveViewPanel({ onClose, running }: { onClose: () => void; running: boolean }) {
-  useEffect(() => {
-    document.getElementById('pf-live')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, []);
-  return (
-    <Card pad={false} className="pf-live">
-      <div id="pf-live" className="pf-live-head">
-        <div>
-          <strong><span className={`pf-live-dot ${running ? 'is-on' : ''}`} /> Live view</strong>
-          <span>{running ? 'This is the robot’s browser on the Udyam portal, live.' : 'The robot is not filing right now, so the screen may be empty.'}</span>
-        </div>
-        <div className="pf-live-actions">
-          <button type="button" className="pf-live-link" style={{ margin: 0 }} onClick={openLiveView}>Open in new window</button>
-          <Button variant="ghost" size="sm" icon={<X size={14} />} onClick={onClose}>Close</Button>
-        </div>
-      </div>
-      <iframe className="pf-live-frame" src={LIVE_VIEW_URL} title="Live view of the filing robot" />
-    </Card>
-  );
 }
