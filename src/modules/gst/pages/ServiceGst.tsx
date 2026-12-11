@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { CheckCircle2, Clock, Settings, FileCheck } from 'lucide-react';
 import { Card, PageHeader, Badge, Button } from '@/components';
-
+import GstPartAForm from '../../../components/gst/GstPartAForm';
 export function ServiceGst() {
+  const [showPartAForm, setShowPartAForm] = useState(false);
+
   const readiness = [
     { label: 'GSTIN Application Workflow', status: 'verified' },
     { label: 'PAN & Aadhaar Verification Schema', status: 'verified' },
@@ -27,10 +30,22 @@ export function ServiceGst() {
         actions={
           <>
             <Button variant="secondary" icon={<Settings size={16} />}>Configure</Button>
-            <Button variant="primary" icon={<FileCheck size={16} />}>New Registration</Button>
+            <Button
+              variant="primary"
+              icon={<FileCheck size={16} />}
+              onClick={() => setShowPartAForm((prev) => !prev)}
+            >
+              {showPartAForm ? 'Hide Part A Form' : 'New Registration'}
+            </Button>
           </>
         }
       />
+
+      {showPartAForm && (
+        <div style={{ marginBottom: 20 }}>
+          <GstPartAForm />
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 }}>
         <Card>
@@ -85,4 +100,3 @@ export function ServiceGst() {
     </div>
   );
 }
-
